@@ -7,5 +7,8 @@
 -r requirements.txt
 
 # Phase 2 (tracing) needs nothing new: langsmith is already pinned in requirements.txt as a LangChain dependency.
-# Phases 4-5 will add, after a fresh dry-run against the pins:
-#   deepeval        (run with DEEPEVAL_TELEMETRY_OPT_OUT=YES)
+# Phase 4 added DeepEval after a dry-run and an install check: the production pins were unchanged.
+# bench/judge.py switches DeepEval's telemetry off itself (DEEPEVAL_TELEMETRY_OPT_OUT=YES).
+
+# Phase 4: LLM-as-judge metrics. Benchmark-only; the production app never imports it.
+deepeval==4.3.7
