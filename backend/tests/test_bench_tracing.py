@@ -169,3 +169,21 @@ def test_a_failing_tool_is_visible_in_the_trace_not_hidden(tmp_path, scripted, m
                                 trace=True, client=client))
     s = tracing.summarize_runs(list(client.captured.values()), ct.root_run_id)
     assert s["tool_calls"] >= 1 and any("simulated provider outage" in (e["error"] or "") for e in s["tool_errors"])
+
+
+def test_the_gemini_transport_switch_is_opt_in_and_reversible(monkeypatch):
+    from app.llm.providers import gemini_provider as gp
+    from bench import llm as bench_llm
+    seen: list[dict] = []
+    monkeypatch.setattr(gp, "ChatGoogleGenerativeAI", lambda **kw: seen.append(kw) or object())
+    bench_llm.use_gemini_transport(None)()                      # no flag: nothing changes
+    gp.ChatGoogleGenerativeAI(model="m")
+    assert "transport" not in seen[-1]
+    undo = bench_llm.use_gemini_transport("rest")
+    gp.ChatGoogleGenerativeAI(model="m", temperature=0)
+    assert seen[-1] == {"model": "m", "temperature": 0, "transport": "rest"}
+    undo()
+    gp.ChatGoogleGenerativeAI(model="m")
+    assert "transport" not in seen[-1]
+    with pytest.raises(ValueError):
+        bench_llm.use_gemini_transport("carrier-pigeon")

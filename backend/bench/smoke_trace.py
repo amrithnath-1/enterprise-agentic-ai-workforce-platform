@@ -29,6 +29,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="scripted model + in-memory trace: no network, no keys")
     mode.add_argument("--live", action="store_true", help="real model and real LangSmith")
+    p.add_argument("--scripted-model", action="store_true",
+                   help="with --live: send a REAL trace to LangSmith but use the scripted model (no Gemini key needed). "
+                        "Token counts are then scripted, not measurements.")
+    p.add_argument("--gemini-transport", choices=["rest", "grpc"], default=None,
+                   help="benchmark-only: force the Gemini client transport (use 'rest' where only an HTTPS proxy is reachable)")
     p.add_argument("--prompt", default=DEFAULT_PROMPT)
     p.add_argument("--case-id", default="DMM-SMOKE-001")
     p.add_argument("--project", default=None, help="LangSmith project (default eaawp-dmm-benchmark)")
@@ -47,22 +52,30 @@ async def _run(args: argparse.Namespace, workdir: Path) -> int:
     from bench.testing import CaptureClient, ScriptedModel, call
 
     project = args.project or os.environ.get("LANGSMITH_PROJECT") or tracing.DEFAULT_PROJECT
+    if args.scripted_model and not args.live:
+        return _refuse("--scripted-model only makes sense with --live (a dry run is already scripted).")
     if args.live:
-        for var in ("LANGSMITH_API_KEY", "GEMINI_API_KEY"):
+        needed = ("LANGSMITH_API_KEY",) if args.scripted_model else ("LANGSMITH_API_KEY", "GEMINI_API_KEY")
+        for var in needed:
             if not os.environ.get(var):
                 return _refuse(f"{var} is not set; a live run needs it (set it in the environment, never in a file in the repository).")
-        os.environ.setdefault("LLM_DEFAULT_PROVIDER", "google")
         client = tracing.build_client()
-        overrides = {"llm_default_provider": os.environ["LLM_DEFAULT_PROVIDER"], "gemini_api_key": os.environ["GEMINI_API_KEY"]}
-    else:
+        overrides = {}
+        if not args.scripted_model:
+            os.environ.setdefault("LLM_DEFAULT_PROVIDER", "google")
+            overrides = {"llm_default_provider": os.environ["LLM_DEFAULT_PROVIDER"], "gemini_api_key": os.environ["GEMINI_API_KEY"]}
+    if not args.live or args.scripted_model:
         from types import SimpleNamespace
         from app.llm.gateway import LLMGateway
         model = ScriptedModel(call("get_campaigns", {"params": "{}"}), "Your best ROAS is [Sample] Brand Search: Google.")
         LLMGateway.get_chat_model = lambda self, *a, **k: model                      # type: ignore[method-assign]
         LLMGateway.get_chat_model_for_role = lambda self, *a, **k: model              # type: ignore[method-assign]
         LLMGateway.health = lambda self: SimpleNamespace(is_ready=True, provider="scripted", model="scripted")  # type: ignore[method-assign]
-        client, overrides = CaptureClient(), {}
+        if not args.live:
+            client, overrides = CaptureClient(), {}
 
+    from bench.llm import use_gemini_transport
+    undo_transport = use_gemini_transport(args.gemini_transport if args.live and not args.scripted_model else None)
     env = await create_env(workdir, settings_override=overrides)
     try:
         fp = tracing.agent_fingerprint()
@@ -73,6 +86,7 @@ async def _run(args: argparse.Namespace, workdir: Path) -> int:
                           "tool_calls": [t.get("name") for t in resp.get("tool_calls") or []]}
     finally:
         await env.close()
+        undo_transport()
 
     if args.live:
         summary = tracing.fetch_and_summarize(client, ct.root_run_id, project=project, wait_s=args.wait)
@@ -91,7 +105,10 @@ async def _run(args: argparse.Namespace, workdir: Path) -> int:
         "agent_version_recorded": bool(md.get("agent_version")),
         "answer_not_empty": bool((resp.get("message") or "").strip()),
     }
-    report = {"mode": "live" if args.live else "dry-run (scripted model, in-memory trace: NOT a real measurement)",
+    mode = ("live: real Gemini, real LangSmith" if args.live and not args.scripted_model else
+            "live trace, SCRIPTED model (the trace is real; tokens and answer are scripted, not measurements)" if args.live else
+            "dry-run (scripted model, in-memory trace: NOT a real measurement)")
+    report = {"mode": mode,
               "project": project if args.live else None, "agent_fingerprint": fp, "answer_preview": (resp.get("message") or "")[:300],
               "trace": summary, "checks": checks, "verified": all(checks.values()),
               "failed_checks": [k for k, v in checks.items() if not v]}
