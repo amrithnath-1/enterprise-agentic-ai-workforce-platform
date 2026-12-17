@@ -76,6 +76,7 @@ from app.api.routers.conversations import router as conversations_router  # Hist
 from app.api.routers.company_profile import router as company_profile_router  # approved company profile
 from app.api.routers.toolhub import router as toolhub_router  # Tool Center: registry, executions, builder, health
 from app.api.routers.projects import router as projects_router  # Project Manager AI employee (ported from Vyuham)
+from app.api.routers.marketing_setup import router as marketing_setup_router  # Marketing guided setup + data sync
 from app.middleware.observability import ObservabilityMiddleware  # Phase N
 from app.middleware.docs_guard import ProductionDocsGuard, is_production
 from app.core.startup_checks import secret_key_problem
@@ -270,6 +271,7 @@ app.include_router(conversations_router)  # /api/v1/conversations/*
 app.include_router(company_profile_router)  # /api/v1/company-profile
 app.include_router(toolhub_router)  # /api/v1/toolhub/*
 app.include_router(projects_router)  # /api/v1/pm/* (Project Manager)
+app.include_router(marketing_setup_router)  # /api/v1/marketing/* (guided setup, sync)
 
 
 # ── Health check ──────────────────────────────────────────────────────────────

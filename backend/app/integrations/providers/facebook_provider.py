@@ -23,6 +23,7 @@ Security:
 from __future__ import annotations
 
 import asyncio
+import re
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -54,6 +55,19 @@ _ALLOWED_PAGE_METRICS = {
 }
 
 # Valid campaign performance fields
+_DATE_PRESETS = {"today", "yesterday", "last_7d", "last_14d", "last_30d", "this_month", "last_month"}
+_NUMERIC_INSIGHT_FIELDS = ("impressions", "clicks", "spend", "reach", "cpc", "cpm", "ctr")
+_AD_ACCOUNT_RE = re.compile(r"^(?:act_)?(\d{1,20})$")
+
+
+def _ad_account_id(value: str) -> str:
+    """The Graph path is built from this, so it must be exactly an ad account id."""
+    m = _AD_ACCOUNT_RE.match(str(value or "").strip())
+    if not m:
+        raise FacebookApiError("ad_account_id must look like 'act_123456'")
+    return f"act_{m.group(1)}"
+
+
 _ALLOWED_CAMPAIGN_FIELDS = {
     "campaign_name", "impressions", "clicks", "spend", "reach",
     "cpc", "cpm", "ctr", "actions", "status",
@@ -195,6 +209,15 @@ class FacebookProvider(IntegrationProvider):
                             "minimum": 1,
                             "maximum": _MAX_ROWS,
                         },
+                        "date_preset": {
+                            "type": "string",
+                            "description": "Reporting window: today, yesterday, last_7d, last_14d, last_30d, this_month, last_month",
+                        },
+                        "time_increment": {
+                            "type": "string",
+                            "enum": ["all_days", "1"],
+                            "description": "all_days = one total per campaign; 1 = one row per day",
+                        },
                     },
                     "required": ["ad_account_id"],
                 },
@@ -304,34 +327,81 @@ class FacebookProvider(IntegrationProvider):
         return CapabilityResult(data=result, row_count=len(result), source_label="Facebook Ad Accounts")
 
     async def _get_campaign_metrics(self, token: str, params: dict) -> CapabilityResult:
-        account_id = params.get("ad_account_id", "")
-        fields = params.get("fields", ["campaign_name", "impressions", "clicks", "spend"])
+        """Per-campaign performance from the Ads Insights edge (/{ad_account}/insights?level=campaign).
+
+        Impressions, clicks and spend are NOT fields of the campaign node: asking /campaigns for them makes Meta
+        refuse the request. Status and objective come from /campaigns and are merged by campaign id.
+        """
+        account_id = _ad_account_id(params.get("ad_account_id", ""))
+        fields = params.get("fields") or ["campaign_name", "impressions", "clicks", "spend"]
         invalid = set(fields) - _ALLOWED_CAMPAIGN_FIELDS
         if invalid:
             raise FacebookApiError(f"Unsupported campaign fields: {sorted(invalid)}")
+        preset = str(params.get("date_preset") or "last_7d")
+        if preset not in _DATE_PRESETS:
+            raise FacebookApiError(f"Unsupported date_preset: {preset}. Use one of {sorted(_DATE_PRESETS)}")
+        increment = str(params.get("time_increment") or "all_days")
+        if increment not in ("all_days", "1"):
+            raise FacebookApiError("time_increment must be 'all_days' or '1' (one row per day)")
         limit = min(int(params.get("limit", 25)), _MAX_ROWS)
-        data = await self._get(
+        metric_fields = ["campaign_id", "campaign_name"] + [f for f in fields if f not in ("status", "campaign_name")]
+        insights = await self._get(
             token,
-            f"/{account_id}/campaigns",
-            {"fields": ",".join(fields), "limit": str(limit)},
+            f"/{account_id}/insights",
+            {"level": "campaign", "fields": ",".join(dict.fromkeys(metric_fields)), "date_preset": preset,
+             "time_increment": increment, "limit": str(limit)},
         )
-        campaigns = data.get("data", [])
-        return CapabilityResult(data=campaigns, row_count=len(campaigns), source_label="Facebook Campaigns")
+        status_by_id: dict[str, dict] = {}
+        try:
+            camps = await self._get(token, f"/{account_id}/campaigns",
+                                    {"fields": "id,name,status,objective", "limit": str(_MAX_ROWS)})
+            status_by_id = {c.get("id"): c for c in camps.get("data", [])}
+        except FacebookApiError:
+            pass   # status is a nicety; the metrics above are what matters
+        rows = []
+        for r in insights.get("data", [])[:limit]:
+            row = dict(r)
+            for k in _NUMERIC_INSIGHT_FIELDS:
+                if k in row:
+                    try:
+                        row[k] = float(row[k])
+                    except (TypeError, ValueError):
+                        pass
+            meta = status_by_id.get(row.get("campaign_id"), {})
+            if meta:
+                row["status"] = meta.get("status")
+                row["objective"] = meta.get("objective")
+            rows.append(row)
+        return CapabilityResult(data=rows, row_count=len(rows), source_label=f"Facebook Ads Insights ({account_id}, {preset})")
 
     async def _get_ad_metrics(self, token: str, params: dict) -> CapabilityResult:
-        account_id = params.get("ad_account_id", "")
-        fields = params.get("fields", ["ad_name", "impressions", "clicks", "spend"])
+        """Per-ad performance from the Ads Insights edge (level=ad); see _get_campaign_metrics."""
+        account_id = _ad_account_id(params.get("ad_account_id", ""))
+        fields = params.get("fields") or ["ad_name", "impressions", "clicks", "spend"]
         invalid = set(fields) - (_ALLOWED_CAMPAIGN_FIELDS | {"ad_name", "ad_id"})
         if invalid:
             raise FacebookApiError(f"Unsupported ad fields: {sorted(invalid)}")
+        preset = str(params.get("date_preset") or "last_7d")
+        if preset not in _DATE_PRESETS:
+            raise FacebookApiError(f"Unsupported date_preset: {preset}. Use one of {sorted(_DATE_PRESETS)}")
         limit = min(int(params.get("limit", 25)), _MAX_ROWS)
+        wanted = ["ad_id", "ad_name"] + [f for f in fields if f not in ("status", "campaign_name", "ad_name", "ad_id")]
         data = await self._get(
             token,
-            f"/{account_id}/ads",
-            {"fields": ",".join(fields), "limit": str(limit)},
+            f"/{account_id}/insights",
+            {"level": "ad", "fields": ",".join(dict.fromkeys(wanted)), "date_preset": preset, "limit": str(limit)},
         )
-        ads = data.get("data", [])
-        return CapabilityResult(data=ads, row_count=len(ads), source_label="Facebook Ads")
+        ads = []
+        for r in data.get("data", [])[:limit]:
+            row = dict(r)
+            for k in _NUMERIC_INSIGHT_FIELDS:
+                if k in row:
+                    try:
+                        row[k] = float(row[k])
+                    except (TypeError, ValueError):
+                        pass
+            ads.append(row)
+        return CapabilityResult(data=ads, row_count=len(ads), source_label=f"Facebook Ads Insights ({account_id}, {preset})")
 
     async def _get(self, token: str, path: str, params: dict) -> dict:
         """Execute a GET request to the Graph API asynchronously."""

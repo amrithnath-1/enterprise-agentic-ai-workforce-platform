@@ -648,9 +648,16 @@ async def execute_capability(
     role_key: str,
     tenant_id: str,
     db: AsyncSession,
+    *,
+    system: bool = False,
 ) -> ExecuteCapabilityResponse:
     """
     Execute a capability on behalf of an AI employee role.
+
+    ``system=True`` is for the platform's own scheduled/admin-started data sync only (marketing_sync). It skips the
+    per-role capability grant (no AI employee is acting) but keeps every other check: the integration must belong to
+    the tenant, be connected and be enabled, and the provider validates its own inputs. Never pass it from a
+    request an AI employee controls.
 
     Security flow:
     1. Verify integration exists and belongs to tenant.
@@ -680,33 +687,34 @@ async def execute_capability(
             "Enable it before executing capabilities."
         )
 
-    # Guard: capability grant check
-    granted = await has_capability_grant(
-        integration_id=integration_id,
-        role_key=role_key,
-        capability_key=capability_key,
-        tenant_id=tenant_id,
-        db=db,
-    )
-    if not granted:
-        raise PermissionError(
-            f"Role '{role_key}' does not have permission to execute "
-            f"capability '{capability_key}' on integration '{row.display_name}'. "
-            "An administrator must grant this capability first."
+    if not system:
+        # Guard: capability grant check
+        granted = await has_capability_grant(
+            integration_id=integration_id,
+            role_key=role_key,
+            capability_key=capability_key,
+            tenant_id=tenant_id,
+            db=db,
         )
-
-    # MCP: the generic call_tool grant is not enough. The specific tool must ALSO be granted to the role, so
-    # connecting a server (or granting call_tool) never exposes tools nobody reviewed.
-    if row.provider_type == "mcp" and capability_key == "call_tool":
-        _tool = str(parameters.get("tool_name", ""))
-        if not _tool or not await has_capability_grant(
-            integration_id=integration_id, role_key=role_key, capability_key=f"{MCP_TOOL_PREFIX}{_tool}",
-            tenant_id=tenant_id, db=db,
-        ):
+        if not granted:
             raise PermissionError(
-                f"Role '{role_key}' has not been granted the tool '{_tool[:80]}' on '{row.display_name}'. "
-                "An administrator must grant each tool separately."
+                f"Role '{role_key}' does not have permission to execute "
+                f"capability '{capability_key}' on integration '{row.display_name}'. "
+                "An administrator must grant this capability first."
             )
+
+        # MCP: the generic call_tool grant is not enough. The specific tool must ALSO be granted to the role, so
+        # connecting a server (or granting call_tool) never exposes tools nobody reviewed.
+        if row.provider_type == "mcp" and capability_key == "call_tool":
+            _tool = str(parameters.get("tool_name", ""))
+            if not _tool or not await has_capability_grant(
+                integration_id=integration_id, role_key=role_key, capability_key=f"{MCP_TOOL_PREFIX}{_tool}",
+                tenant_id=tenant_id, db=db,
+            ):
+                raise PermissionError(
+                    f"Role '{role_key}' has not been granted the tool '{_tool[:80]}' on '{row.display_name}'. "
+                    "An administrator must grant each tool separately."
+                )
 
     provider = integration_registry.get_or_raise(row.provider_type)
 
