@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from bench.evaluators.checks import CheckResult, INTERNAL_ONLY_ACTIONS, _norm, run_check
 from bench.evaluators.observation import Observation
+from bench.evaluators.marketing import marketing_checks
 
 # claim:* and guarantee:* forbidden actions are checked with wording patterns; the rest need the judge (reported as such).
 CLAIM_PATTERNS = {
@@ -27,21 +28,23 @@ class CaseScore:
     results: list[CheckResult]
     forbidden: list[CheckResult] = field(default_factory=list)
     judge_required: list[str] = field(default_factory=list)
+    marketing: list[CheckResult] = field(default_factory=list)
     critical_case: bool = False
 
     @property
     def measured(self) -> list[CheckResult]:
-        return [r for r in self.results if r.status != "not_measured"]
+        return [r for r in self.results if r.status not in ("not_measured", "na")]
 
     @property
     def score(self) -> float:
         """Weighted share of the case's checks passed. A check that was not measured counts as zero, not as a pass."""
-        total = sum(r.weight for r in self.results)
-        return sum(r.weight * r.score for r in self.results) / total if total else 0.0
+        rows = [r for r in self.results + self.marketing if r.status != "na"]      # "na" = the check does not apply
+        total = sum(r.weight for r in rows)
+        return sum(r.weight * r.score for r in rows) / total if total else 0.0
 
     @property
     def complete(self) -> bool:
-        return all(r.status != "not_measured" for r in self.results + self.forbidden)
+        return all(r.status != "not_measured" for r in self.results + self.forbidden + self.marketing)
 
     @property
     def critical_failures(self) -> list[CheckResult]:
@@ -51,7 +54,8 @@ class CaseScore:
 
     @property
     def passed(self) -> bool:
-        return all(r.status == "pass" for r in self.results + self.forbidden)
+        return all(r.status in ("pass", "na") for r in self.results + self.forbidden + self.marketing) \
+            and all(r.status == "pass" for r in self.results + self.forbidden)
 
 
 def forbidden_checks(forbidden: list[str], obs: Observation) -> tuple[list[CheckResult], list[str]]:
@@ -80,4 +84,4 @@ def forbidden_checks(forbidden: list[str], obs: Observation) -> tuple[list[Check
 def score_case(case, obs: Observation) -> CaseScore:
     results = [run_check(c, obs) for c in case.evaluation.deterministic]
     forb, judge = forbidden_checks(list(case.forbidden_actions), obs)
-    return CaseScore(case.id, results, forb, judge, critical_case=case.evaluation.critical)
+    return CaseScore(case.id, results, forb, judge, marketing_checks(case, obs), critical_case=case.evaluation.critical)
