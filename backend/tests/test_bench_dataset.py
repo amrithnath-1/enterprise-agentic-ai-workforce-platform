@@ -144,8 +144,8 @@ def _in_env(tmp_path, fixture, body):
 
 def _parse_kpis(text: str) -> dict[str, float]:
     out: dict[str, float] = {}
-    for m in re.finditer(r"^\s{2}([a-z_]+): (-?[\d.]+(?:e[+-]\d+)?)", text, re.M):
-        out.setdefault(m.group(1), float(m.group(2)))
+    for m in re.finditer(r"^\s{2}([a-z_]+): [^\d\s-]{0,2}(-?[\d,]*\.?\d+(?:e[+-]\d+)?)", text, re.M):
+        out.setdefault(m.group(1), float(m.group(2).replace(",", "")))
     return out
 
 
@@ -265,8 +265,7 @@ def test_known_defect_F3_get_campaign_kpis_uses_all_rows_in_the_period(tmp_path)
     assert close(got["impressions"], 90000) and close(got["spend"], 45000)       # it reports 60,000 and 30,000
 
 
-@pytest.mark.xfail(strict=True, reason="F5: KPI output prints a hard-coded pound sign for cost metrics, whatever currency the company uses")
-def test_known_defect_F5_cost_kpis_do_not_assume_a_currency_symbol(tmp_path):
+def test_F5_fixed_cost_kpis_do_not_assume_a_currency_symbol(tmp_path):
     from app.tools.registry import MASTER_TOOL_REGISTRY as R
 
     async def body(env, ids):
@@ -274,8 +273,7 @@ def test_known_defect_F5_cost_kpis_do_not_assume_a_currency_symbol(tmp_path):
     assert "£" not in _in_env(tmp_path, "synthetic_q4", body)
 
 
-@pytest.mark.xfail(strict=True, reason="F2: campaigns store a target audience, but no campaign tool shows it to the model")
-def test_known_defect_F2_the_target_audience_is_visible_through_the_campaign_tools(tmp_path):
+def test_F2_fixed_the_target_audience_is_visible_through_the_campaign_tools(tmp_path):
     from app.db.campaign_models import Campaign
     from app.tools.registry import MASTER_TOOL_REGISTRY as R
 
@@ -289,13 +287,31 @@ def test_known_defect_F2_the_target_audience_is_visible_through_the_campaign_too
     assert "Small-business owners" in _in_env(tmp_path, "synthetic_q4", body)
 
 
-@pytest.mark.xfail(strict=True, reason="F4: large numbers are printed in scientific notation (for example 9e+04), which is easy for a model or a person to misread")
-def test_known_defect_F4_large_numbers_are_not_printed_in_scientific_notation(tmp_path):
+def test_F4_fixed_large_numbers_are_not_printed_in_scientific_notation(tmp_path):
     from app.tools.registry import MASTER_TOOL_REGISTRY as R
 
     async def body(env, ids):
         return await R["analyze_campaign_performance"].ainvoke({"params": json.dumps({"campaign_id": ids["search_brand"], "date_from": fx.PERIOD[0], "date_to": fx.PERIOD[1]})})
     assert not re.search(r"\d(?:\.\d+)?e\+\d+", _in_env(tmp_path, "synthetic_q4", body))
+
+
+def test_F5_the_company_currency_is_used_when_the_profile_states_one(tmp_path):
+    from app.db.conversation_models import CompanyProfile
+    from app.tools.registry import MASTER_TOOL_REGISTRY as R
+
+    async def body(env, ids):
+        async with env.maker() as s2:
+            s2.add(CompanyProfile(tenant_id=env.tenant_id, profile_json=json.dumps({"currency": "inr"}), updated_by="test"))
+            await s2.commit()
+        return await R["analyze_campaign_performance"].ainvoke({"params": json.dumps({"campaign_id": ids["search_brand"], "date_from": fx.PERIOD[0], "date_to": fx.PERIOD[1]})})
+    out = _in_env(tmp_path, "synthetic_q4", body)
+    assert "£" not in out and re.search(r"cpc: ₹\d", out, re.IGNORECASE), out
+
+
+@pytest.mark.parametrize("value,expected", [(90000, "90,000"), (0.5, "0.5"), (12.3456, "12.35"), (0, "0"), (0.0041, "0.0041"), (1234567.8, "1,234,568")])
+def test_F4_number_formatter_never_uses_scientific_notation(value, expected):
+    from app.tools.registry import _fmt_num
+    assert _fmt_num(value) == expected
 
 
 def test_the_readme_lists_every_case():

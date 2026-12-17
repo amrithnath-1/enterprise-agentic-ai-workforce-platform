@@ -136,7 +136,7 @@ def _build_recommendations(
         cpa_comp = comp_map.get("cpa")
         if cpa_comp and cpa_comp.pct_change is not None and cpa_comp.pct_change > 20:
             recs.append(
-                f"CPA increased {cpa_comp.pct_change:.1f}% to £{cpa_kpi.value:.2f}. "
+                f"CPA increased {cpa_comp.pct_change:.1f}% to {cpa_kpi.value:,.2f}. "
                 "Review bid strategy and conversion funnel."
             )
 

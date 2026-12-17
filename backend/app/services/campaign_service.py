@@ -318,6 +318,7 @@ async def get_campaign_summary(
         name=c.name,
         status=c.status,
         channel=c.channel,
+        target_audience=c.target_audience or "",
         objective=c.objective,
         budget=c.budget,
         start_date=c.start_date,

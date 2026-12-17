@@ -53,6 +53,15 @@ class CompanyProfileIn(BaseModel):
     marketing_objectives: list[str] = Field(default_factory=list)
     kpis: list[str] = Field(default_factory=list)
     policies: str = Field(default="", max_length=_TEXT)
+    currency: str = Field(default="", max_length=3)      # ISO code (INR, USD...) the company reports money in; empty = not stated
+
+    @field_validator("currency")
+    @classmethod
+    def _currency(cls, v: str) -> str:
+        v = v.strip().upper()
+        if v and not (len(v) == 3 and v.isalpha()):
+            raise ValueError("Use a three-letter currency code, for example INR or USD")
+        return v
 
     @field_validator("target_audiences", "approved_claims", "forbidden_claims", "marketing_objectives", "kpis")
     @classmethod

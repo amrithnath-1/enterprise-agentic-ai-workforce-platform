@@ -249,6 +249,7 @@ class TestCampaignService:
         mock_campaign.status = "active"
         mock_campaign.channel = "email"
         mock_campaign.objective = "Drive sales"
+        mock_campaign.target_audience = "Returning customers"
         mock_campaign.budget = 5000.0
         mock_campaign.start_date = "2026-01-01"
         mock_campaign.end_date = "2026-03-31"

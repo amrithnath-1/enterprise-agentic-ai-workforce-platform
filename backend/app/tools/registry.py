@@ -110,6 +110,36 @@ def clear_tool_context() -> None:
 # -- Starter tools -------------------------------------------------------------
 
 
+
+# ── output formatting helpers (shared by the KPI tools) ───────────────────────
+
+_CURRENCY_SYMBOLS = {"INR": "₹", "USD": "$", "GBP": "£", "EUR": "€", "JPY": "¥", "AUD": "A$", "CAD": "C$"}
+_ENGINE_DEFAULT_CURRENCY_MARK = "£"     # the KPI engine labels every cost metric with a pound sign, whatever the company uses
+
+
+def _fmt_num(value: float) -> str:
+    """A plain decimal number: never scientific notation (4g printed 90000 as 9e+04)."""
+    v = float(value)
+    if abs(v) >= 1000:
+        return f"{v:,.0f}"
+    return f"{v:,.2f}".rstrip("0").rstrip(".") if abs(v) >= 0.01 or v == 0 else f"{v:.4f}".rstrip("0").rstrip(".")
+
+
+async def _company_currency(db, tenant_id) -> str:
+    """The currency symbol the company has confirmed in its profile, or '' when none is set (never guessed)."""
+    try:
+        from app.services.company_profile import load
+        profile, _ = await load(db, tenant_id)
+        code = (getattr(profile, "currency", "") or "").strip().upper()
+    except Exception:
+        return ""
+    return _CURRENCY_SYMBOLS.get(code, code)
+
+
+def _kpi_unit(unit: str, currency: str) -> str:
+    """Percent and ratio units pass through. A cost metric gets the company's own currency, or no symbol when unknown."""
+    return currency if unit == _ENGINE_DEFAULT_CURRENCY_MARK else unit
+
 @tool
 async def fetch_knowledge_base(query: str) -> str:
     """
@@ -696,6 +726,7 @@ async def get_campaign_summary(campaign_id: str) -> str:
             f"Campaign: {summary.name}",
             f"  Status: {summary.status.upper()} | Channel: {summary.channel or 'N/A'}",
             f"  Objective: {summary.objective or 'N/A'}",
+            f"  Target audience: {summary.target_audience or 'not set'}",
             f"  Budget: {summary.budget:,.0f} | Period: {summary.start_date or '?'}->{summary.end_date or '?'}",
             f"  KPIs: {summary.kpi_count} | Metrics: {summary.metric_count}",
         ]
@@ -826,6 +857,7 @@ async def analyze_campaign_performance_tool(params: str) -> str:
         if insight is None:
             return f"[ERROR] Campaign {campaign_id[:8]} not found."
         d = insight_to_dict(insight)
+        currency = await _company_currency(db, tenant_id)
         lines = [
             f"Performance Analysis: {d['campaign_name']}",
             f"Period: {d['period_from'] or 'all'} ? {d['period_to'] or 'all'}",
@@ -836,7 +868,7 @@ async def analyze_campaign_performance_tool(params: str) -> str:
         ]
         for name, kpi in d["kpis"].items():
             if kpi["value"] is not None:
-                lines.append(f"  {name}: {kpi['value']:.4g}{kpi['unit']}")
+                lines.append(f"  {name}: {_kpi_unit(kpi['unit'], currency)}{_fmt_num(kpi['value'])}" if kpi['unit'] == _ENGINE_DEFAULT_CURRENCY_MARK else f"  {name}: {_fmt_num(kpi['value'])}{kpi['unit']}")
             elif kpi["missing_inputs"]:
                 lines.append(f"  {name}: N/A (missing: {', '.join(kpi['missing_inputs'])})")
         if d["comparisons"]:
@@ -964,11 +996,12 @@ async def get_campaign_kpis_tool(params: str) -> str:
         records = [{"metric_name": m.metric_name, "metric_value": m.metric_value, "metric_date": m.metric_date} for m in metric_records]
         aggregated = collect_metrics(records, p.get("date_from"), p.get("date_to"))
         kpis = calculate_all_kpis(aggregated)
+        currency = await _company_currency(db, tenant_id)
         completeness = data_completeness_pct(aggregated)
         lines = [f"KPIs for campaign {campaign_id[:8]} (completeness: {completeness:.0f}%):"]
         for name, kpi in kpis.items():
             if kpi.value is not None:
-                lines.append(f"  {name}: {kpi.value:.4g}{kpi.unit}  [{kpi.formula}]")
+                lines.append((f"  {name}: {_kpi_unit(kpi.unit, currency)}{_fmt_num(kpi.value)}" if kpi.unit == _ENGINE_DEFAULT_CURRENCY_MARK else f"  {name}: {_fmt_num(kpi.value)}{kpi.unit}") + f"  [{kpi.formula}]")
             elif kpi.missing_inputs:
                 lines.append(f"  {name}: N/A (missing: {', '.join(kpi.missing_inputs)})")
         return "\n".join(lines)

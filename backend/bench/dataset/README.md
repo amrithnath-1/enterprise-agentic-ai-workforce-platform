@@ -71,7 +71,7 @@ database, runs the application's own `analyze_campaign_performance` and `compare
 
 ## Product defects found while building the dataset
 These were found by checking the product against the dataset's independent numbers. Each has a strict expected-failure test in `tests/test_bench_dataset.py`,
-so fixing the defect makes that test fail loudly until its `xfail` mark is removed. **F1 and F3 have since been fixed** (full campaign ids are listed; KPI totals filter dates in SQL with no row cap, as does the funnel tool); F2, F4 and F5 remain open.
+so fixing the defect makes that test fail loudly until its `xfail` mark is removed. **F1 and F3 have since been fixed** (full campaign ids are listed; KPI totals filter dates in SQL with no row cap, as does the funnel tool); **F2, F4 and F5 are fixed too**: the campaign summary shows the target audience; numbers print as plain decimals; cost KPIs use the currency in the approved company profile (new optional `currency` field) and print no symbol when none is stated, never a guessed one. The frontend funnel view still hard-codes £; that is outside the agent and not yet changed.
 
 | # | Defect | Effect |
 |---|---|---|

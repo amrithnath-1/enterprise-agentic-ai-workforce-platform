@@ -212,7 +212,7 @@ def _build_findings(
     if spend is not None and revenue is not None:
         if revenue < spend:
             findings.append(
-                f"Campaign spend (£{spend:,.0f}) exceeds revenue (£{revenue:,.0f}). "
+                f"Campaign spend ({spend:,.0f}) exceeds revenue ({revenue:,.0f}). "
                 "Negative ROI detected."
             )
             recommendations.append(
@@ -226,7 +226,7 @@ def _build_findings(
             rev_per_cust = revenue / customers
             if cac > rev_per_cust:
                 findings.append(
-                    f"CAC (£{cac:.2f}) exceeds revenue per customer (£{rev_per_cust:.2f}). "
+                    f"CAC ({cac:.2f}) exceeds revenue per customer ({rev_per_cust:.2f}). "
                     "Acquisition is not profitable."
                 )
 
