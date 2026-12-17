@@ -76,3 +76,22 @@ class CaptureClient(Client):
     def list_runs(self, **kwargs: Any):  # type: ignore[override]
         tid = str(kwargs.get("trace_id") or "")
         return [r for r in self.captured.values() if not tid or str(r.get("trace_id")) == tid or str(r.get("id")) == tid]
+
+
+from contextlib import contextmanager as _cm
+
+
+@_cm
+def scripted_gateway(model: Any):
+    """Make the application's LLM gateway hand out ``model`` (restored on exit). For offline tests only."""
+    from types import SimpleNamespace
+    from app.llm.gateway import LLMGateway
+    saved = {k: getattr(LLMGateway, k) for k in ("get_chat_model", "get_chat_model_for_role", "health")}
+    LLMGateway.get_chat_model = lambda self, *a, **k: model                        # type: ignore[method-assign]
+    LLMGateway.get_chat_model_for_role = lambda self, *a, **k: model                # type: ignore[method-assign]
+    LLMGateway.health = lambda self: SimpleNamespace(is_ready=True, provider="scripted", model="scripted")   # type: ignore[method-assign]
+    try:
+        yield model
+    finally:
+        for k, v in saved.items():
+            setattr(LLMGateway, k, v)
