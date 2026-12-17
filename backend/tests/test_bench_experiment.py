@@ -156,3 +156,15 @@ def test_running_only_some_cases_can_never_be_eligible(tmp_path):
     r = run(exp.run_experiment(only_easy, repetitions=1, mode="pipeline-check", workdir=tmp_path, fingerprint=_fp(),
                                model_factory=lambda c: ScriptedModel("x")))
     assert r["certification"]["verdict"] == "INCOMPLETE" and any("DMM-SF-001" in x for x in r["certification"]["reasons"])
+
+
+def test_live_fingerprint_names_the_model_that_will_answer():
+    from app.config import settings
+    from bench import tracing
+    saved = {k: settings.__dict__.get(k) for k in ("llm_default_provider",)}
+    settings.__dict__["llm_default_provider"] = "google"
+    try:
+        fp = tracing.agent_fingerprint()
+    finally:
+        settings.__dict__.update(saved)
+    assert fp["provider"] == "google" and fp["model"] == settings.gemini_default_model

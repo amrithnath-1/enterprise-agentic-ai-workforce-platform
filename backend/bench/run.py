@@ -73,7 +73,13 @@ async def _main(args, workdir: Path) -> int:
     from bench.llm import use_gemini_transport
     undo = use_gemini_transport(args.gemini_transport if args.mode == "live" else None)
     try:
-        fp = tracing.agent_fingerprint()
+        from app.config import settings
+        saved = {k: settings.__dict__.get(k) for k in overrides}
+        settings.__dict__.update(overrides)                 # the fingerprint must describe the model that will really answer
+        try:
+            fp = tracing.agent_fingerprint()
+        finally:
+            settings.__dict__.update(saved)
         if args.mode == "pipeline-check":
             fp = {**fp, "provider": "scripted", "model": "scripted-stand-in (not a real model)"}
         res = await run_experiment(cases, repetitions=args.repetitions, mode=args.mode, workdir=workdir, fingerprint=fp,
