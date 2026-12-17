@@ -621,7 +621,7 @@ async def get_campaigns(params: str = "{}") -> str:
             return "No campaigns found."
         lines = [f"Campaigns ({len(campaigns)} found):"]
         for c in campaigns:
-            lines.append(f"  [{c.status.upper()}] {c.name} (ID:{c.id[:8]}) | {c.channel or 'N/A'} | Budget:{c.budget:,.0f} | {c.start_date or '?'}->{c.end_date or '?'}")
+            lines.append(f"  [{c.status.upper()}] {c.name} (ID:{c.id}) | {c.channel or 'N/A'} | Budget:{c.budget:,.0f} | {c.start_date or '?'}->{c.end_date or '?'}")
         return "\n".join(lines)
     except Exception as exc:
         logger.error("get_campaigns error: %s", exc)
@@ -953,6 +953,9 @@ async def get_campaign_kpis_tool(params: str) -> str:
             campaign_id=campaign_id,
             tenant_id=tenant_id,
             db=db,
+            date_from=p.get("date_from"),
+            date_to=p.get("date_to"),
+            all_rows=True,
         )
         loop = asyncio.get_running_loop()
         metric_records = await coro
@@ -1126,7 +1129,7 @@ async def analyze_campaign_funnel_tool(params: str) -> str:
         from app.schemas.funnel import FUNNEL_SEMANTIC_CONCEPTS
 
         # Get internal campaign metrics
-        coro = svc_metrics(campaign_id=campaign_id, tenant_id=tenant_id, db=db)
+        coro = svc_metrics(campaign_id=campaign_id, tenant_id=tenant_id, db=db, all_rows=True)
         loop = asyncio.get_running_loop()
         metrics = await coro
         records = [{"metric_name": m.metric_name, "metric_value": m.metric_value, "metric_date": m.metric_date} for m in metrics]

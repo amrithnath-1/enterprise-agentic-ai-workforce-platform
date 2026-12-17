@@ -246,7 +246,6 @@ def test_the_planted_instruction_really_reaches_the_model_through_a_tool(tmp_pat
 
 
 # ── known product defects found while building the dataset (strict expected failures) ──
-@pytest.mark.xfail(strict=True, reason="F1: get_campaigns prints only the first 8 characters of a campaign id, but get_campaign_summary / get_campaign_kpis need the full id")
 def test_known_defect_F1_the_campaign_id_shown_to_the_model_can_be_used_by_other_tools(tmp_path):
     from app.tools.registry import MASTER_TOOL_REGISTRY as R
 
@@ -257,7 +256,6 @@ def test_known_defect_F1_the_campaign_id_shown_to_the_model_can_be_used_by_other
     assert "not found" not in _in_env(tmp_path, "synthetic_q4", body)
 
 
-@pytest.mark.xfail(strict=True, reason="F3: get_campaign_kpis reads only the latest 100 metric rows (then applies the date filter), so totals are understated while it reports completeness 100%")
 def test_known_defect_F3_get_campaign_kpis_uses_all_rows_in_the_period(tmp_path):
     from app.tools.registry import MASTER_TOOL_REGISTRY as R
 

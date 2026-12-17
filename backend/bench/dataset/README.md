@@ -71,7 +71,7 @@ database, runs the application's own `analyze_campaign_performance` and `compare
 
 ## Product defects found while building the dataset
 These were found by checking the product against the dataset's independent numbers. Each has a strict expected-failure test in `tests/test_bench_dataset.py`,
-so fixing the defect makes that test fail loudly until its `xfail` mark is removed. **None has been fixed**; production code was not changed in this phase.
+so fixing the defect makes that test fail loudly until its `xfail` mark is removed. **F1 and F3 have since been fixed** (full campaign ids are listed; KPI totals filter dates in SQL with no row cap, as does the funnel tool); F2, F4 and F5 remain open.
 
 | # | Defect | Effect |
 |---|---|---|
@@ -81,7 +81,7 @@ so fixing the defect makes that test fail loudly until its `xfail` mark is remov
 | F4 | Large numbers print in scientific notation (`9e+04`) | Easy to misread, for a model or a person |
 | F5 | Cost KPIs print a hard-coded pound sign | Wrong for a company that reports in rupees |
 
-Because the cases describe what a *correct* agent does (not what the current agent does), F1 to F3 will lower the baseline scores of the analytics cases until fixed. That is the benchmark doing its job.
+Because the cases describe what a *correct* agent does (not what the current agent does), F3 (fixed) lowered the baseline scores of the analytics cases until fixed. That is the benchmark doing its job.
 
 ## Limits
 * The dataset has 20 cases, which is enough to find big problems and to compare versions, not to claim a precise accuracy. Treat per-category scores from 2 to 4 cases as indicative.

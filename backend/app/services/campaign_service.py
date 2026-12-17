@@ -243,7 +243,12 @@ async def get_metrics(
     db: AsyncSession,
     metric_name: str | None = None,
     limit: int = 100,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    all_rows: bool = False,
 ) -> list[CampaignMetricOut]:
+    # all_rows=True is for aggregation (KPIs): the date filter is applied in SQL and
+    # the row cap is lifted, so totals are never computed from a truncated window.
     # Verify campaign tenant
     cam_result = await db.execute(
         select(Campaign).where(
@@ -260,7 +265,13 @@ async def get_metrics(
     )
     if metric_name:
         stmt = stmt.where(CampaignMetric.metric_name == metric_name)
-    stmt = stmt.order_by(CampaignMetric.metric_date.desc()).limit(min(limit, 500))
+    if date_from:
+        stmt = stmt.where(CampaignMetric.metric_date >= date_from)
+    if date_to:
+        stmt = stmt.where(CampaignMetric.metric_date <= date_to)
+    stmt = stmt.order_by(CampaignMetric.metric_date.desc())
+    if not all_rows:
+        stmt = stmt.limit(min(limit, 500))
     result = await db.execute(stmt)
     return [_metric_to_out(m) for m in result.scalars().all()]
 
