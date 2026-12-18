@@ -1,3 +1,4 @@
+import { MarketingSetupCard } from "@/components/eaawp/MarketingSetupCard";
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/eaawp/AppShell";
@@ -27,6 +28,7 @@ function MarketingOverview() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 border-b border-border xl:border-b-0 xl:border-r">
+        <MarketingSetupCard />
         <MarketingStrip />
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="grid-canvas relative border-b border-border lg:border-b-0 lg:border-r">

@@ -139,6 +139,10 @@ class Settings(BaseSettings):
     # Leave empty or "openai" to keep OpenAI as default
     llm_default_provider: str = "openai"
 
+    # ── Marketing data sync (Facebook Ads / Google Analytics -> campaign records) ──
+    marketing_sync_enabled: bool = True
+    marketing_sync_interval_hours: int = 6
+
     # ── Google OAuth 2.0 (Phase 4 — Google Search Console) ────────────────────
     # Register at https://console.cloud.google.com/ → APIs & Services → Credentials
     # Required scope: https://www.googleapis.com/auth/webmasters.readonly

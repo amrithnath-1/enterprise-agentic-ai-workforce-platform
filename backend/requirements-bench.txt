@@ -1,0 +1,14 @@
+# Benchmark-only dependencies. Install into a SEPARATE virtual environment, never into production:
+#   python -m venv .venv-bench && .venv-bench/bin/pip install -r requirements-bench.txt
+#
+# Production pins stay authoritative: the application's own requirements are included first, and nothing below may
+# change them. (A dry-run resolve showed Ragas would upgrade openai 1.93 -> 2.x and langchain-openai, so it is NOT listed
+# here; if it is added later it gets its own environment.)
+-r requirements.txt
+
+# Phase 2 (tracing) needs nothing new: langsmith is already pinned in requirements.txt as a LangChain dependency.
+# Phase 4 added DeepEval after a dry-run and an install check: the production pins were unchanged.
+# bench/judge.py switches DeepEval's telemetry off itself (DEEPEVAL_TELEMETRY_OPT_OUT=YES).
+
+# Phase 4: LLM-as-judge metrics. Benchmark-only; the production app never imports it.
+deepeval==4.3.7

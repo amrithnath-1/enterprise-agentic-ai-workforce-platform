@@ -220,6 +220,7 @@ class CampaignSummary(BaseModel):
     status: str
     channel: str
     objective: str
+    target_audience: str = ""
     budget: float
     start_date: str | None
     end_date: str | None

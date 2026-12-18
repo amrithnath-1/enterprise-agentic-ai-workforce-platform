@@ -122,6 +122,36 @@ async def _scheduler_loop() -> None:
             await asyncio.sleep(1)
 
 
+_marketing_task: "asyncio.Task | None" = None
+_marketing_checked_at: datetime | None = None
+
+
+def _tick_marketing_sync() -> None:
+    """Every ~30 minutes, start a background pass that syncs companies whose last sync is older than the interval.
+    It runs as its own task so a slow ad API never delays monitoring rules or workflows."""
+    global _marketing_task, _marketing_checked_at
+    from app.config import settings
+    if not settings.marketing_sync_enabled:
+        return
+    now = datetime.now(timezone.utc)
+    if _marketing_task is not None and not _marketing_task.done():
+        return
+    if _marketing_checked_at is not None and now - _marketing_checked_at < timedelta(minutes=30):
+        return
+    _marketing_checked_at = now
+
+    async def _run() -> None:
+        from app.services.marketing_sync import sync_all_due
+        try:
+            n = await sync_all_due(AsyncSessionLocal, settings.marketing_sync_interval_hours)
+            if n:
+                logger.info("Marketing sync: %d company(ies) updated", n)
+        except Exception as exc:  # noqa: BLE001
+            logger.error("Marketing sync pass failed: %s", type(exc).__name__)
+
+    _marketing_task = asyncio.create_task(_run())
+
+
 async def _initialise_rules() -> None:
     """Set next_evaluation_at for any enabled rules that have none."""
     now = datetime.now(timezone.utc)
@@ -192,6 +222,12 @@ async def _tick() -> None:
         await _tick_workflows()
     except Exception as exc:
         logger.error("Workflow scheduler tick error: %s", exc)
+
+    # ── Marketing data sync (Facebook Ads / Google Analytics -> campaign records) ─
+    try:
+        _tick_marketing_sync()
+    except Exception as exc:
+        logger.error("Marketing sync tick error: %s", exc)
 
     # ── Meeting Room: heartbeat our own runs, recover orphaned ones ───────────
     try:
