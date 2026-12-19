@@ -5,6 +5,8 @@ scripted model through ``bench.testing.scripted_gateway``.
 """
 from __future__ import annotations
 
+import json
+
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,10 @@ async def run_case(case: Any, workdir: Path, *, settings_override: dict[str, Any
     try:
         async with env.maker() as s:
             await fx.load_fixture(s, env.tenant_id, case.data_source.fixture)
+            if case.data_source.fixture in fx.SYNTHETIC_FIXTURES:       # the made-up company reports in rupees, as a real tenant would set
+                from app.db.conversation_models import CompanyProfile
+                s.add(CompanyProfile(tenant_id=env.tenant_id, profile_json=json.dumps({"brand_name": "Synthetic Co.", "currency": "INR"}),
+                                     updated_by="benchmark"))
             await s.commit()
         with sandbox(case.data_source.mocks) as report:
             resp = await env.ask(case.input.prompt)

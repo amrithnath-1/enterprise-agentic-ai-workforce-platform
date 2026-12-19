@@ -10,6 +10,7 @@
 import { Info, Loader2, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { USE_REAL_API } from "@/lib/api-client";
+import { useCompanyProfile } from "@/hooks/use-conversations";
 import { useCampaignFunnel, type FunnelMetricsFE, type FunnelStageFE } from "@/hooks/use-api";
 
 // ── Funnel stage bar ──────────────────────────────────────────────────────────
@@ -41,7 +42,11 @@ function StageBar({ stage, maxValue }: { stage: FunnelStageFE; maxValue: number 
 
 // ── Conversion rate badge ─────────────────────────────────────────────────────
 
-function ConversionBadge({ rate_pct, from_stage, to_stage }: {
+function ConversionBadge({
+  rate_pct,
+  from_stage,
+  to_stage,
+}: {
   rate_pct: number | null;
   from_stage: string;
   to_stage: string;
@@ -51,10 +56,12 @@ function ConversionBadge({ rate_pct, from_stage, to_stage }: {
       <span>{from_stage.replace(/_/g, " ")}</span>
       <ArrowRight className="size-3" strokeWidth={1.5} />
       <span>{to_stage.replace(/_/g, " ")}</span>
-      <span className={cn(
-        "ml-1 font-medium",
-        rate_pct !== null ? "text-foreground" : "text-muted-foreground",
-      )}>
+      <span
+        className={cn(
+          "ml-1 font-medium",
+          rate_pct !== null ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
         {rate_pct !== null ? `${rate_pct.toFixed(2)}%` : "N/A"}
       </span>
     </div>
@@ -63,13 +70,29 @@ function ConversionBadge({ rate_pct, from_stage, to_stage }: {
 
 // ── Metric tile ───────────────────────────────────────────────────────────────
 
-function MetricTile({ label, value, unit = "" }: { label: string; value: number | null; unit?: string }) {
+const SYMBOLS: Record<string, string> = { INR: "₹", USD: "$", GBP: "£", EUR: "€", JPY: "¥" };
+
+function currencySymbol(code?: string): string {
+  const c = (code ?? "").trim().toUpperCase();
+  return SYMBOLS[c] ?? c;
+}
+
+function MetricTile({
+  label,
+  value,
+  unit = "",
+}: {
+  label: string;
+  value: number | null;
+  unit?: string;
+}) {
   return (
     <div className="border border-border bg-surface p-2">
       <p className="font-mono text-[9px] tracking-widest text-muted-foreground">{label}</p>
       {value !== null ? (
         <p className="mt-1 text-[15px] font-medium">
-          {value.toFixed(2)}<span className="ml-0.5 text-[11px] text-muted-foreground">{unit}</span>
+          {value.toFixed(2)}
+          <span className="ml-0.5 text-[11px] text-muted-foreground">{unit}</span>
         </p>
       ) : (
         <p className="mt-1 text-[12px] text-muted-foreground">N/A</p>
@@ -101,30 +124,35 @@ interface Props {
 
 export function FunnelView({ campaignId, campaignName }: Props) {
   const { data: funnel, isLoading, isError } = useCampaignFunnel(campaignId);
+  const { data: profileState } = useCompanyProfile();
+  // The company's own currency; no symbol at all when none is stated (never a guessed one).
+  const money = currencySymbol(profileState?.profile.currency);
 
   if (!USE_REAL_API) {
     return (
       <div className="flex gap-2 border border-border bg-surface-2 p-3 text-[11px] text-muted-foreground">
         <Info className="size-3.5 shrink-0 mt-0.5" strokeWidth={1.5} />
         <span>
-          <strong>Simulated mode</strong> — funnel analysis requires VITE_USE_REAL_API=true
-          and semantic mappings configured for funnel concepts (lead_count, customer_count, etc.).
+          <strong>Simulated mode</strong> — funnel analysis requires VITE_USE_REAL_API=true and
+          semantic mappings configured for funnel concepts (lead_count, customer_count, etc.).
         </span>
       </div>
     );
   }
 
-  if (isLoading) return (
-    <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" /> Loading funnel data…
-    </div>
-  );
+  if (isLoading)
+    return (
+      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Loading funnel data…
+      </div>
+    );
 
-  if (isError) return (
-    <div className="text-[12px] text-muted-foreground italic">
-      Funnel data unavailable — configure semantic mappings for funnel concepts.
-    </div>
-  );
+  if (isError)
+    return (
+      <div className="text-[12px] text-muted-foreground italic">
+        Funnel data unavailable — configure semantic mappings for funnel concepts.
+      </div>
+    );
 
   if (!funnel) return null;
 
@@ -146,25 +174,34 @@ export function FunnelView({ campaignId, campaignName }: Props) {
       {/* Funnel stages */}
       {availableStages.length > 0 ? (
         <div className="space-y-2">
-          <p className="font-mono text-[10px] tracking-widest text-muted-foreground">FUNNEL STAGES</p>
+          <p className="font-mono text-[10px] tracking-widest text-muted-foreground">
+            FUNNEL STAGES
+          </p>
           {funnel.stages.map((s) => (
             <StageBar key={s.name} stage={s} maxValue={maxValue} />
           ))}
         </div>
       ) : (
         <p className="text-[12px] text-muted-foreground">
-          No funnel stage data available. Configure semantic mappings for lead_count, customer_count, etc.
+          No funnel stage data available. Configure semantic mappings for lead_count,
+          customer_count, etc.
         </p>
       )}
 
       {/* Conversion rates */}
       {availableRates.length > 0 && (
         <div>
-          <p className="mb-2 font-mono text-[10px] tracking-widest text-muted-foreground">CONVERSION RATES</p>
+          <p className="mb-2 font-mono text-[10px] tracking-widest text-muted-foreground">
+            CONVERSION RATES
+          </p>
           <div className="space-y-1">
             {funnel.conversion_rates.map((cr) => (
-              <ConversionBadge key={`${cr.from_stage}-${cr.to_stage}`}
-                rate_pct={cr.rate_pct} from_stage={cr.from_stage} to_stage={cr.to_stage} />
+              <ConversionBadge
+                key={`${cr.from_stage}-${cr.to_stage}`}
+                rate_pct={cr.rate_pct}
+                from_stage={cr.from_stage}
+                to_stage={cr.to_stage}
+              />
             ))}
           </div>
         </div>
@@ -172,19 +209,23 @@ export function FunnelView({ campaignId, campaignName }: Props) {
 
       {/* Efficiency metrics */}
       <div className="grid grid-cols-2 gap-1.5 md:grid-cols-3">
-        <MetricTile label="CPL" value={funnel.cost_per_lead} unit="£" />
-        <MetricTile label="CAC" value={funnel.cost_per_customer} unit="£" />
+        <MetricTile label="CPL" value={funnel.cost_per_lead} unit={money} />
+        <MetricTile label="CAC" value={funnel.cost_per_customer} unit={money} />
         <MetricTile label="ROAS" value={funnel.roas} unit="x" />
-        <MetricTile label="Rev/Lead" value={funnel.revenue_per_lead} unit="£" />
-        <MetricTile label="Rev/Customer" value={funnel.revenue_per_customer} unit="£" />
+        <MetricTile label="Rev/Lead" value={funnel.revenue_per_lead} unit={money} />
+        <MetricTile label="Rev/Customer" value={funnel.revenue_per_customer} unit={money} />
       </div>
 
       {/* Findings */}
       {funnel.findings.length > 0 && (
         <div className="border border-border p-3 space-y-1">
-          <p className="font-mono text-[10px] tracking-widest text-muted-foreground mb-1">FINDINGS</p>
+          <p className="font-mono text-[10px] tracking-widest text-muted-foreground mb-1">
+            FINDINGS
+          </p>
           {funnel.findings.map((f, i) => (
-            <p key={i} className="text-[12px] text-muted-foreground">• {f}</p>
+            <p key={i} className="text-[12px] text-muted-foreground">
+              • {f}
+            </p>
           ))}
         </div>
       )}
@@ -196,15 +237,15 @@ export function FunnelView({ campaignId, campaignName }: Props) {
             RECOMMENDATIONS (requires approval to act)
           </p>
           {funnel.recommendations.map((r, i) => (
-            <p key={i} className="text-[12px] text-muted-foreground">→ {r}</p>
+            <p key={i} className="text-[12px] text-muted-foreground">
+              → {r}
+            </p>
           ))}
         </div>
       )}
 
       {funnel.sources.length > 0 && (
-        <p className="text-[10px] text-muted-foreground">
-          Sources: {funnel.sources.join(" · ")}
-        </p>
+        <p className="text-[10px] text-muted-foreground">Sources: {funnel.sources.join(" · ")}</p>
       )}
     </div>
   );

@@ -56,6 +56,33 @@ _FORMAT_RULES = (
 )
 
 
+_FRIENDLY_RULES = (
+    "Start with a one- or two-sentence answer a busy person can act on, then the supporting detail.",
+    "Use plain words. Explain a marketing term (ROAS, CPA, CTR) in a few words the first time you use it, and round "
+    "numbers sensibly (for example 2.5% rather than 2.4987%).",
+    "End with the most useful next step or one short follow-up question, not a list of everything you could do.",
+    "When a result would be clearer as a picture (a trend over time, a comparison between campaigns, a share of a "
+    "total), say that a graph is shown beside the chat, and refer to it instead of repeating every number in text.",
+)
+
+# Rules the benchmark showed a marketing answer needs: use the calculation tools, hedge causes, no invented names.
+_MARKETING_RULES = (
+    "For any question about how campaigns performed, compared, or what to change, call a KPI tool "
+    "(analyze_campaign_performance, get_campaign_kpis, compare_campaigns or get_campaign_metrics) and quote its figures. "
+    "A campaign summary alone is not enough, and you must never calculate KPIs yourself when a tool can.",
+    "When you say why a metric moved, present it as a likely explanation, not a fact (use words like 'likely', 'may', "
+    "'suggests'), and say what data would confirm it. When a figure looks unusual, name the date and the value.",
+    "Only name competitors, companies, rankings or statistics that a tool result or company document contains. If a "
+    "search failed or returned nothing, say so plainly and do not list examples from memory.",
+    "When you propose spending, keep the total at or under any budget the person gave, and show the amounts adding up.",
+    "For email, SMS or WhatsApp campaigns, always remind the person that messages may only go to people who opted in, "
+    "and that every message needs a working way to unsubscribe.",
+    "Use the currency the company's data or the person's message uses. Never assume one; if none is known, ask or show "
+    "plain numbers.",
+    "Never promise or guarantee results. Say what you expect and what could change it.",
+)
+
+
 def _bullets(items) -> str:
     return "\n".join(f"- {i}" for i in items if i)
 
@@ -106,8 +133,10 @@ def build_role_charter(
         "Honesty:",
         _bullets(_HONESTY_RULES),
         "Writing:",
-        _bullets(_FORMAT_RULES),
+        _bullets((*_FORMAT_RULES, *_FRIENDLY_RULES)),
     ]
+    if role_key == "DIGITAL_MARKETING_MANAGER":
+        parts += ["Marketing accuracy:", _bullets(_MARKETING_RULES)]
     return "\n".join(parts)
 
 

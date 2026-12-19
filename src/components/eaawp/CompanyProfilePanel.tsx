@@ -29,6 +29,7 @@ const EMPTY: CompanyProfile = {
   marketing_objectives: [],
   kpis: [],
   policies: "",
+  currency: "",
 };
 
 const field =
@@ -313,6 +314,27 @@ export function CompanyProfilePanel({ canEdit }: { canEdit: boolean }) {
             value={p.brand_voice}
             onChange={(e) => set("brand_voice", e.target.value)}
             maxLength={2000}
+            className={field}
+          />
+        </Labeled>
+        <Labeled
+          label="Currency"
+          hint="(three-letter code, for example INR or USD; shown beside costs)"
+        >
+          <input
+            disabled={ro}
+            value={p.currency ?? ""}
+            onChange={(e) =>
+              set(
+                "currency",
+                e.target.value
+                  .toUpperCase()
+                  .replace(/[^A-Z]/g, "")
+                  .slice(0, 3),
+              )
+            }
+            maxLength={3}
+            placeholder="INR"
             className={field}
           />
         </Labeled>

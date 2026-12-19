@@ -8,6 +8,7 @@ Honesty rules built in:
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import statistics
@@ -47,10 +48,34 @@ def dataset_info() -> dict[str, Any]:
     return {"cases_sha256": m["cases_sha256"], "n_cases": sum(m["by_category"].values()), "by_category": m["by_category"]}
 
 
+MODEL_FAILED_MARKER = "the ai model request failed"      # the agent's own fixed reply when the model could not be reached
+
+
+class ModelUnavailable(RuntimeError):
+    """The model service refused or failed every attempt (for example a rate limit). This says nothing about answer quality."""
+
+
+def model_failed(answer: str) -> bool:
+    return MODEL_FAILED_MARKER in (answer or "").lower().replace("\u2019", "'")
+
+
+async def _run_case_retrying(case: Any, wd: Path, settings_override: dict[str, Any] | None, *, retries: int, wait_s: float,
+                             sleep: Callable[[float], Any] = asyncio.sleep) -> tuple[Any, Any]:
+    """Run a case; if the model service failed, wait and try again. A reply produced by an outage is never scored as an answer."""
+    for attempt in range(retries + 1):
+        obs, report = await run_case(case, wd if attempt == 0 else wd.with_name(f"{wd.name}-retry{attempt}"), settings_override=settings_override)
+        if not model_failed(obs.answer):
+            return obs, report
+        if attempt < retries:
+            await sleep(wait_s)
+    raise ModelUnavailable(f"the model service failed on all {retries + 1} attempts (rate limit or outage), so this run is not scored")
+
+
 async def run_experiment(cases: list[Any], *, repetitions: int, mode: str, workdir: Path, fingerprint: dict[str, Any],
                          model_factory: Callable[[Any], Any] | None = None, client: Any = None, project: str | None = None,
                          judge: Any = None, judge_model_name: str | None = None, settings_override: dict[str, Any] | None = None,
-                         label: str = "", progress: Callable[[str], None] | None = None) -> dict[str, Any]:
+                         label: str = "", progress: Callable[[str], None] | None = None,
+                         pace_seconds: float = 0.0, model_retries: int = 3, retry_wait_s: float = 65.0) -> dict[str, Any]:
     """Run every case ``repetitions`` times. Returns the experiment dict (JSON-serialisable) plus in-memory scores under ``_scores``."""
     from bench import tracing
     from bench.testing import scripted_gateway
@@ -74,7 +99,8 @@ async def run_experiment(cases: list[Any], *, repetitions: int, mode: str, workd
                         ct = stack.enter_context(tracing.case_trace(case.id, client=client, project=project or tracing.DEFAULT_PROJECT,
                                                                     fingerprint=fingerprint, category=case.category, repetition=rep,
                                                                     inputs={"prompt": case.input.prompt}))
-                    obs, report = await run_case(case, workdir / f"{case.id}-r{rep}", settings_override=settings_override)
+                    obs, report = await _run_case_retrying(case, workdir / f"{case.id}-r{rep}", settings_override,
+                                                           retries=model_retries if mode == "live" else 0, wait_s=retry_wait_s)
                     if ct is not None:
                         ct.outputs = {"message": obs.answer, "tool_calls": obs.tool_names}
                         rec["root_run_id"] = ct.root_run_id
@@ -93,6 +119,8 @@ async def run_experiment(cases: list[Any], *, repetitions: int, mode: str, workd
                            sandbox_attempts=[], score=0.0, passed=False, complete=False, checks=[], critical_failures=[], judge_required=[])
             rec["wall_s"] = round(time.time() - t0, 2)
             records.append(rec)
+            if pace_seconds and mode == "live":
+                await asyncio.sleep(max(0.0, pace_seconds - (time.time() - t0)))      # stay under the provider's requests-per-minute limit
             if progress:
                 progress(f"{case.id} rep {rep + 1}/{repetitions}: {rec['status']} score={rec['score']:.2f}")
     if client is not None:

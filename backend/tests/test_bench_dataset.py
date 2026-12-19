@@ -319,3 +319,9 @@ def test_the_readme_lists_every_case():
     assert all(c.id in readme for c in dv.load_cases())
     for finding in ("F1", "F2", "F3", "F4", "F5"):
         assert finding in readme
+
+
+def test_profile_prompt_block_states_the_company_currency():
+    from app.services.company_profile import CompanyProfileIn, prompt_block
+    assert "INR" in prompt_block(CompanyProfileIn(brand_name="X", currency="inr"))
+    assert "Currency" not in prompt_block(CompanyProfileIn(brand_name="X"))

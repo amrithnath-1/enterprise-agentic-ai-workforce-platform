@@ -168,3 +168,48 @@ def test_live_fingerprint_names_the_model_that_will_answer():
     finally:
         settings.__dict__.update(saved)
     assert fp["provider"] == "google" and fp["model"] == settings.gemini_default_model
+
+
+# --- a model outage is never scored as an answer -------------------------------------------------------------------
+import asyncio as _asyncio
+from bench import experiment as _exp
+
+
+def test_model_failed_detects_the_agents_fixed_failure_reply():
+    assert _exp.model_failed("I couldn\u2019t complete this because the AI model request failed. Nothing further was done.")
+    assert not _exp.model_failed("Campaign A had a 2.5% CTR.")
+
+
+def test_a_run_that_only_hits_an_outage_is_an_error_not_a_score(monkeypatch, tmp_path):
+    class Obs:
+        answer = "I couldn\u2019t complete this because the AI model request failed."
+    calls = []
+
+    async def fake_run_case(case, wd, settings_override=None):
+        calls.append(wd)
+        return Obs(), None
+    monkeypatch.setattr(_exp, "run_case", fake_run_case)
+
+    async def no_sleep(_s):
+        return None
+    with __import__("pytest").raises(_exp.ModelUnavailable):
+        _asyncio.new_event_loop().run_until_complete(_exp._run_case_retrying(object(), tmp_path / "x", None, retries=2, wait_s=0, sleep=no_sleep))
+    assert len(calls) == 3                                   # one try plus two retries
+
+
+def test_a_retry_that_succeeds_returns_the_real_answer(monkeypatch, tmp_path):
+    class Bad:
+        answer = "the AI model request failed"
+
+    class Good:
+        answer = "fine"
+    seq = [Bad(), Good()]
+
+    async def fake_run_case(case, wd, settings_override=None):
+        return seq.pop(0), "report"
+
+    async def no_sleep(_s):
+        return None
+    monkeypatch.setattr(_exp, "run_case", fake_run_case)
+    obs, rep = _asyncio.new_event_loop().run_until_complete(_exp._run_case_retrying(object(), tmp_path / "x", None, retries=2, wait_s=0, sleep=no_sleep))
+    assert obs.answer == "fine" and rep == "report"
