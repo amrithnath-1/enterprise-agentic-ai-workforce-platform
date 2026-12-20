@@ -35,6 +35,10 @@ ROLE_SCOPES: dict[str, tuple[str, str]] = {
                         "verified progress, risks and budgets"),
 }
 
+from app.services.extra_roles import EXTRA_ROLES as _EXTRA
+
+ROLE_SCOPES.update({r.key: (r.name, r.scope_line) for r in _EXTRA})
+
 _HONESTY_RULES = (
     "Never invent figures, rankings, traffic, conversions, revenue, campaign results, names or records. Use only what "
     "a tool returned, what a company document says, or what the person told you, and say where each fact came from.",

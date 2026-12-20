@@ -376,17 +376,17 @@ class TestFreshCompanyEndToEnd:
         paths = [r.path for r in app.routes]
         assert any("/api/v1/onboarding" in p for p in paths)
 
-    def test_dmm_is_only_active_role(self):
-        """DIGITAL_MARKETING_MANAGER is the only fully implemented role."""
+    def test_business_roles_are_implemented_but_still_opt_in(self):
+        """The business roles have real configuration now; a company turns each one on in the Marketplace."""
         from app.schemas.role_config import IMPLEMENTED_ROLES
+        from app.services.modules import CATALOG
         assert "DIGITAL_MARKETING_MANAGER" in IMPLEMENTED_ROLES
-        # Other roles exist as keys but are not in IMPLEMENTED_ROLES (coming soon)
-        future_roles = [
-            "SALES_DEVELOPMENT_REP", "FINANCIAL_ANALYST",
-            "HR_BUSINESS_PARTNER", "CUSTOMER_SUCCESS_MANAGER",
-        ]
-        for role in future_roles:
-            assert role not in IMPLEMENTED_ROLES, f"{role} should not be implemented yet"
+        business = ["SALES_DEVELOPMENT_REP", "FINANCIAL_ANALYST", "HR_BUSINESS_PARTNER", "CUSTOMER_SUCCESS_MANAGER",
+                    "OPERATIONS_ANALYST", "COMPLIANCE_REVIEWER"]
+        by_key = {m.key: m for m in CATALOG}
+        for role in business:
+            assert role in IMPLEMENTED_ROLES, f"{role} should be implemented"
+            assert by_key[role].status == "available" and by_key[role].default_active is False
 
     def test_coming_soon_roles_return_404(self):
         """Non-implemented roles must return a clear 'coming soon' response."""

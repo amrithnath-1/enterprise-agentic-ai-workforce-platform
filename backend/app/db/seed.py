@@ -39,7 +39,7 @@ DEMO_USER = {
     "email": "admin@demo.eaawp.io",
     "name": "Demo Admin",
     # bcrypt hash of "demo1234" — never use real passwords here
-    "hashed_password": "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TiGTt5V4SaEBXjHjSHMgFfDL3X.a",
+    "hashed_password": "$2b$12$F4tUWT3MHhJ2QXtKoVWh0u.Vys.RHA6XZGc56fLB/l4iuXzdJNM8y",
     "role": "Company Admin",
     "status": "Active",
 }

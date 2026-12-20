@@ -16,6 +16,8 @@ import {
 const ROLES = [
   ["DIGITAL_MARKETING_MANAGER", "Digital Marketing Manager"], ["DATA_INTELLIGENCE_ANALYST", "Data Analyst"],
   ["INSTITUTIONAL_CLERK", "Institutional Clerk"], ["MEDICAL_ASSISTANT", "Medical Assistant"], ["PROJECT_MANAGER", "Project Manager"],
+  ["SALES_DEVELOPMENT_REP", "Sales Development Rep"], ["FINANCIAL_ANALYST", "Financial Analyst"], ["HR_BUSINESS_PARTNER", "HR Business Partner"],
+  ["CUSTOMER_SUCCESS_MANAGER", "Customer Success Manager"], ["OPERATIONS_ANALYST", "Operations Analyst"], ["COMPLIANCE_REVIEWER", "Compliance Reviewer"],
 ] as const;
 const RISK_CLASS: Record<string, string> = { low: "border-success/40 text-success", medium: "border-warning/40 text-warning", high: "border-destructive/40 text-destructive" };
 

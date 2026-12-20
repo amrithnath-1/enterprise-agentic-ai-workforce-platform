@@ -944,6 +944,7 @@ def _blueprint_role_key(role_name: str) -> str:
         "HR Business Partner": "HR_BUSINESS_PARTNER",
         "Customer Success Manager": "CUSTOMER_SUCCESS_MANAGER",
         "Operations Analyst": "OPERATIONS_ANALYST",
+        "Compliance Reviewer": "COMPLIANCE_REVIEWER",
         "Data Intelligence Analyst": "DATA_INTELLIGENCE_ANALYST",
         "Institutional Clerk": "INSTITUTIONAL_CLERK",
         "Medical Assistant": "MEDICAL_ASSISTANT",

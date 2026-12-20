@@ -41,6 +41,11 @@ CATALOG: tuple[ModuleDef, ...] = (
     ModuleDef("FINANCIAL_ADVISOR", "Financial Advisor", "Budget tracking and financial summaries.", "Finance", "coming_soon", False),
     ModuleDef("PROJECT_MANAGER", "Project Manager", "Turns project documents into approved plans, allocates tasks fairly by skill and workload, and tracks verified progress.", "Operations"),
 )
+from app.services.extra_roles import EXTRA_ROLES as _EXTRA
+
+# The business roles are available to every company but OFF until an administrator activates them in the Marketplace,
+# so no existing company gains an AI employee (or a changed meeting plan) it did not choose.
+CATALOG = CATALOG + tuple(ModuleDef(r.key, r.name, r.module_description, r.category, "available", False) for r in _EXTRA)
 _BY_KEY = {m.key: m for m in CATALOG}
 
 

@@ -62,7 +62,9 @@ class ScriptedChatModel:
         system, human = str(messages[0].content), str(messages[-1].content)
         self.log.append((system[:60], human))
         if "planning assistant" in system:
-            m = re.search(r"(integration_[0-9a-f]{8}_get_search_analytics)", human)
+            # A real model can only pick from the tools the prompt offers; mirror that.
+            offered = human.split("Available tools:", 1)[1].split("\n\n", 1)[0] if "Available tools:" in human else human
+            m = re.search(r"(integration_[0-9a-f]{8}_get_search_analytics)", offered)
             tool = m.group(1) if m else None
             args = self.h.args if self.h.args is not None else {
                 "dimensions": ["query"], "start_date": "28daysAgo", "end_date": "3daysAgo", "row_limit": 10}

@@ -74,6 +74,24 @@ class TestDraftEmailAction:
         assert normalised["purpose"] == "Alert marketing team to declining performance"
         assert normalised["evidence_sources"] == ["Company data · campaigns"]
 
+    def test_draft_without_a_recipient_is_allowed_but_send_still_needs_one(self):
+        """A draft has no side effect, so it may wait for an address; sending may not."""
+        from app.actions.draft_email import DraftEmailAction
+        from app.actions.send_email import SendEmailAction
+        body = {"subject": "Spring sale", "body": "We are launching a spring sale."}
+        ok, err, normalised = DraftEmailAction().validate({**body, "recipients": []})
+        assert ok is True, err
+        assert normalised["recipients"] == []
+        ok, _, normalised = DraftEmailAction().validate(dict(body))   # key missing altogether
+        assert ok is True and normalised["recipients"] == []
+        ok_send, _, _ = SendEmailAction().validate({**body, "recipients": []})
+        assert ok_send is False
+
+    def test_draft_with_a_bad_address_is_still_rejected(self):
+        from app.actions.draft_email import DraftEmailAction
+        ok, _, _ = DraftEmailAction().validate({"recipients": ["nope"], "subject": "S", "body": "B"})
+        assert ok is False
+
     def test_validate_invalid_email_rejected(self):
         from app.actions.draft_email import DraftEmailAction
         action = DraftEmailAction()

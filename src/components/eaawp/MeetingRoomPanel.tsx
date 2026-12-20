@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Plus, SendHorizonal, Square, Play, ArrowRight, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MeetingAmoeba } from "@/components/eaawp/MeetingAmoeba";
 import {
   useMeetings, useMeeting, useCreateMeeting, usePostMeetingMessage, useCancelMeeting, useResumeMeeting,
   type MeetingTaskFE, type MeetingMessageFE,
@@ -35,36 +36,42 @@ function Badge({ status }: { status: string }) {
   return <span className={cn("shrink-0 border px-1.5 py-0.5 font-mono text-[9px] tracking-[0.06em]", c.cls)}>{c.label}</span>;
 }
 
-function TaskCard({ t, byKey }: { t: MeetingTaskFE; byKey: Record<string, MeetingTaskFE> }) {
+function TaskRow({ t, byKey }: { t: MeetingTaskFE; byKey: Record<string, MeetingTaskFE> }) {
   return (
-    <li className="border border-border bg-surface px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] tracking-[0.08em] text-primary">{t.role_name.toUpperCase()}</span>
-        <Badge status={t.status} />
-      </div>
-      <p className="mt-1 text-[13px] font-medium leading-snug">{t.title}</p>
-      {t.depends_on.length > 0 && (
+    <li className="flex items-start justify-between gap-3 border-b border-border py-2 last:border-0">
+      <div className="min-w-0">
+        <p className="text-[13px] leading-snug">{t.title}</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground">
-          Uses results from: {t.depends_on.map((k) => byKey[k]?.role_name ?? k).join(", ")}
+          {t.role_name}
+          {t.depends_on.length > 0 && <> · after {t.depends_on.map((k) => byKey[k]?.role_name ?? k).join(", ")}</>}
         </p>
-      )}
+      </div>
+      <Badge status={t.status} />
     </li>
   );
 }
 
 function MessageRow({ m }: { m: MeetingMessageFE }) {
+  const [open, setOpen] = useState(false);
   const who =
     m.kind === "delegation" ? `Coordinator → ${m.recipient_name}`
     : m.sender_kind === "user" ? "You"
     : m.sender_name || m.sender_kind;
+  const long = m.content.length > 420;
   return (
-    <li className={cn("border-l-2 pl-2.5 pb-3 last:pb-0",
+    <li className={cn("border-l-2 pl-3",
       m.sender_kind === "user" ? "border-accent" : m.sender_kind === "agent" ? "border-primary" : "border-border")}>
       <div className="font-mono text-[10px] text-muted-foreground">
-        {who} · {new Date(m.created_at).toLocaleTimeString()}
+        {who} · {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
       </div>
-      <p className={cn("whitespace-pre-wrap text-[13px] leading-snug",
+      <p className={cn("whitespace-pre-wrap text-[13px] leading-relaxed",
+        long && !open && "line-clamp-6",
         m.kind === "summary" && "font-medium", m.kind === "status" && "text-muted-foreground")}>{m.content}</p>
+      {long && (
+        <button onClick={() => setOpen((v) => !v)} className="mt-1 font-mono text-[10px] tracking-[0.1em] text-primary">
+          {open ? "SHOW LESS" : "SHOW MORE"}
+        </button>
+      )}
     </li>
   );
 }
@@ -75,6 +82,7 @@ function MeetingView({ id }: { id: string }) {
   const cancel = useCancelMeeting(id);
   const resume = useResumeMeeting(id);
   const [text, setText] = useState("");
+  const [showSystem, setShowSystem] = useState(false);
   const endRef = useRef<HTMLLIElement>(null);
   const count = q.data?.messages.length ?? 0;
   const qc = useQueryClient();
@@ -90,6 +98,8 @@ function MeetingView({ id }: { id: string }) {
   const live = ["planning", "queued", "running"].includes(m.status);
   const paused = m.status === "awaiting_approval" || m.status === "waiting_setup";
   const done = ["completed", "partial", "failed", "cancelled"].includes(m.status);
+  const systemCount = m.messages.filter((x) => x.kind === "status").length;
+  const shown = showSystem ? m.messages : m.messages.filter((x) => x.kind !== "status");
 
   const act = (fn: () => Promise<unknown>, ok: string) =>
     fn().then(() => toast.success(ok)).catch((e: Error) => toast.error(e.message || "That did not work"));
@@ -125,14 +135,30 @@ function MeetingView({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <div className="min-h-0 overflow-y-auto border-b border-border p-3 lg:border-b-0 lg:border-r">
-          <p className="label-xs mb-2">DELEGATED TASKS</p>
-          <ul className="space-y-2">{m.tasks.map((t) => <TaskCard key={t.id} t={t} byKey={byKey} />)}</ul>
+      {m.tasks.length > 0 && (
+        <div className="h-1 bg-border" role="progressbar" aria-valuemin={0} aria-valuemax={m.task_count} aria-valuenow={m.completed_count} aria-label="Tasks done">
+          <div className="h-full bg-primary transition-[width] duration-700" style={{ width: `${m.task_count ? (100 * m.completed_count) / m.task_count : 0}%` }} />
         </div>
-        <div className="flex min-h-0 flex-col">
-          <ul className="min-h-[240px] flex-1 overflow-y-auto px-4 py-3">
-            {m.messages.map((x) => <MessageRow key={x.id} m={x} />)}
+      )}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-4 lg:border-r lg:border-border">
+          <MeetingAmoeba meeting={m} />
+          <div>
+            <p className="label-xs mb-1">TASKS</p>
+            <ul>{m.tasks.map((t) => <TaskRow key={t.id} t={t} byKey={byKey} />)}</ul>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-col border-t border-border lg:border-t-0">
+          <div className="flex items-center justify-between px-4 pt-3">
+            <p className="label-xs">CONVERSATION</p>
+            {systemCount > 0 && (
+              <button onClick={() => setShowSystem((v) => !v)} className="font-mono text-[10px] tracking-[0.1em] text-muted-foreground hover:text-foreground">
+                {showSystem ? "HIDE" : "SHOW"} {systemCount} SYSTEM UPDATE{systemCount === 1 ? "" : "S"}
+              </button>
+            )}
+          </div>
+          <ul className="min-h-[240px] flex-1 space-y-4 overflow-y-auto px-4 py-3">
+            {shown.map((x) => <MessageRow key={x.id} m={x} />)}
             <li ref={endRef} />
           </ul>
           <form

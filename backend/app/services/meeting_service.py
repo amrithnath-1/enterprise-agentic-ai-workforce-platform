@@ -41,7 +41,7 @@ MAX_TASKS = 6
 LEAD_FIRST = ["DIGITAL_MARKETING_MANAGER"]          # default assignee when the coordinator is unavailable
 BUILT_IN_ROLES = [
     "SALES_DEVELOPMENT_REP", "FINANCIAL_ANALYST", "HR_BUSINESS_PARTNER", "CUSTOMER_SUCCESS_MANAGER",
-    "OPERATIONS_ANALYST", "DATA_INTELLIGENCE_ANALYST", "INSTITUTIONAL_CLERK", "PROJECT_MANAGER",
+    "OPERATIONS_ANALYST", "DATA_INTELLIGENCE_ANALYST", "INSTITUTIONAL_CLERK", "PROJECT_MANAGER", "COMPLIANCE_REVIEWER",
 ]
 UPSTREAM_CHARS = 1500
 RESULT_CHARS = 4000
@@ -85,6 +85,13 @@ async def roster(db: AsyncSession, tenant_id: str) -> list[dict]:
     )).scalars().all()
     from app.services.employee_lifecycle import employee_is_blocked
     rows = [r for r in rows if not await employee_is_blocked(db, tenant_id, r.role_key)]    # paused employees get no work
+    from app.services.modules import is_module_active, module_for_role
+    active_rows = []
+    for r in rows:                                                              # a role the company has not activated gets no work
+        mod = module_for_role(r.role_key)
+        if mod is None or await is_module_active(db, tenant_id, mod):
+            active_rows.append(r)
+    rows = active_rows
     rows = sorted(rows, key=lambda r: (r.role_key not in LEAD_FIRST, r.role_key))
     return [
         {"role_key": r.role_key, "role_name": r.role_name or r.role_key.replace("_", " ").title(),
@@ -135,6 +142,31 @@ def parse_plan(raw: str, roles: list[dict], limit: int = MAX_TASKS, prefix: str 
     return out
 
 
+REVIEWER = "COMPLIANCE_REVIEWER"
+OUTBOUND_ROLES = {"DIGITAL_MARKETING_MANAGER", "SALES_DEVELOPMENT_REP", "CUSTOMER_SUCCESS_MANAGER", "HR_BUSINESS_PARTNER"}
+_OUTBOUND = re.compile(r"\b(e-?mail|newsletter|ad copy|advert|ads?|post|social|caption|outreach|follow-?up|reply|sms|whatsapp|announcement|"
+                       r"press release|landing page|job post|message|campaign copy|draft)\b", re.IGNORECASE)
+
+
+def add_review_gate(plan: list[dict], roles: list[dict], prefix: str = "t") -> list[dict]:
+    """Automatic quality gate: when the plan makes anything that will reach customers or the public, a compliance review
+    task is appended that waits for all of it. Deterministic, never removes or reorders the coordinator's tasks."""
+    reviewer = next((r for r in roles if r["role_key"] == REVIEWER), None)
+    if reviewer is None or any(t["role_key"] == REVIEWER for t in plan):
+        return plan
+    outbound = [t for t in plan if t["role_key"] in OUTBOUND_ROLES and _OUTBOUND.search(f"{t['title']} {t['instruction']}")]
+    if not outbound:
+        return plan
+    key = f"{prefix}{len(plan) + 1}"
+    return plan + [{"key": key, "role_key": reviewer["role_key"], "role_name": reviewer["role_name"],
+                    "title": "Review the drafts before anything goes out",
+                    "instruction": ("Review the drafts produced by your teammates (they are listed under their results) against the company's approved "
+                                    "claims, forbidden claims and policies. For each draft say what is fine, what must change and which rule applies. "
+                                    "Check for guarantees, unverified numbers, missing consent or unsubscribe wording. End with one line: "
+                                    "VERDICT: APPROVED, VERDICT: NEEDS CHANGES or VERDICT: BLOCKED."),
+                    "depends_on": sorted({t["key"] for t in outbound})}]
+
+
 async def plan_tasks(objective: str, roles: list[dict], context: str = "", prefix: str = "t") -> tuple[list[dict], bool]:
     """Returns (tasks, used_fallback)."""
     from app.llm.gateway import get_llm_gateway
@@ -147,12 +179,12 @@ async def plan_tasks(objective: str, roles: list[dict], context: str = "", prefi
         resp = await model.ainvoke([SystemMessage(content=_COORD_SYSTEM.format(n=MAX_TASKS)), HumanMessage(content=human)])
         plan = parse_plan(resp.content if isinstance(resp.content, str) else "", roles, prefix=prefix)
         if plan:
-            return plan, False
+            return add_review_gate(plan, roles, prefix), False
     except Exception as exc:  # noqa: BLE001
         logger.warning("Meeting coordinator unavailable: %s", type(exc).__name__)
     lead = roles[0]
-    return [{"key": f"{prefix}1", "role_key": lead["role_key"], "role_name": lead["role_name"],
-             "title": objective[:200], "instruction": objective[:2000], "depends_on": []}], True
+    return add_review_gate([{"key": f"{prefix}1", "role_key": lead["role_key"], "role_name": lead["role_name"],
+                             "title": objective[:200], "instruction": objective[:2000], "depends_on": []}], roles, prefix), True
 
 
 # ── persistence helpers ──────────────────────────────────────────────────────

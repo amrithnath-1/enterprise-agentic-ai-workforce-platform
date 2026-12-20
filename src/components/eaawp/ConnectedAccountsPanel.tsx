@@ -31,6 +31,12 @@ const ROLES: { key: string; name: string }[] = [
   { key: "INSTITUTIONAL_CLERK", name: "Institutional Clerk" },
   { key: "MEDICAL_ASSISTANT", name: "Medical Assistant" },
   { key: "PROJECT_MANAGER", name: "Project Manager" },
+  { key: "SALES_DEVELOPMENT_REP", name: "Sales Development Rep" },
+  { key: "FINANCIAL_ANALYST", name: "Financial Analyst" },
+  { key: "HR_BUSINESS_PARTNER", name: "HR Business Partner" },
+  { key: "CUSTOMER_SUCCESS_MANAGER", name: "Customer Success Manager" },
+  { key: "OPERATIONS_ANALYST", name: "Operations Analyst" },
+  { key: "COMPLIANCE_REVIEWER", name: "Compliance Reviewer" },
 ];
 
 // Non-secret account fields providers return from a connection test, with display labels.

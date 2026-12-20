@@ -8,6 +8,7 @@ from app.db.models import AuditLog
 
 M = "/api/v1/modules"
 AVAILABLE = {"DIGITAL_MARKETING_MANAGER", "DATA_INTELLIGENCE_ANALYST", "INSTITUTIONAL_CLERK", "MEDICAL_ASSISTANT", "PROJECT_MANAGER"}
+BUSINESS_ROLES = {"SALES_DEVELOPMENT_REP", "FINANCIAL_ANALYST", "HR_BUSINESS_PARTNER", "CUSTOMER_SUCCESS_MANAGER", "OPERATIONS_ANALYST", "COMPLIANCE_REVIEWER"}
 
 
 def listing(w, who):
@@ -27,9 +28,12 @@ def exec_body(w, role_name, role_key):
 
 def test_catalog_defaults_existing_companies_keep_their_modules(world):
     mods = listing(world, "a_employee")
-    assert len(mods) == 9
-    assert {k for k, m in mods.items() if m["active"]} == AVAILABLE
-    assert all(m["status"] == "coming_soon" and not m["active"] for k, m in mods.items() if k not in AVAILABLE)
+    assert len(mods) == 15
+    assert {k for k, m in mods.items() if m["active"]} == AVAILABLE          # nothing new is switched on for an existing company
+    assert all(not m["active"] for k, m in mods.items() if k not in AVAILABLE)
+    # the business roles can be hired from the Marketplace; the rest are still "coming soon"
+    assert {k for k, m in mods.items() if k not in AVAILABLE and m["status"] == "available"} == BUSINESS_ROLES
+    assert all(m["status"] == "coming_soon" for k, m in mods.items() if k not in AVAILABLE | BUSINESS_ROLES)
 
 
 def test_only_admins_can_switch_modules(world):

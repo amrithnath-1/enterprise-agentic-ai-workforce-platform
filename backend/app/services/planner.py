@@ -197,6 +197,9 @@ Respond ONLY with valid JSON — no markdown, no backticks. Format:
 
 # ── Main planning entry point ─────────────────────────────────────────────────
 
+MODEL_OBJECTIVE_CHARS = 8000
+
+
 async def create_and_execute_plan(
     user_prompt: str,
     blueprint: AgentBlueprint,
@@ -261,6 +264,10 @@ async def create_and_execute_plan(
 
     # Cap plan size
     plan.steps = plan.steps[:MAX_PLAN_STEPS]
+
+    # What the model reasons over is the whole request. The stored/displayed objective is cut to 500 characters, which
+    # silently dropped the teammate results a meeting hands to a dependent role (a reviewer would "review" nothing).
+    model_objective = (user_prompt or "")[:MODEL_OBJECTIVE_CHARS] or plan.objective
 
     # ── 2. Persist plan ───────────────────────────────────────────────────────
     plan_id = str(uuid.uuid4())
@@ -339,7 +346,7 @@ async def create_and_execute_plan(
             # Synthesise final response from all prior results
             try:
                 final_msg = await _synthesise_response(
-                    objective=plan.objective,
+                    objective=model_objective,
                     step_results=step_results,
                     blueprint=blueprint,
                     system_persona=system_persona,
@@ -469,14 +476,14 @@ async def create_and_execute_plan(
                     f"Step {i}: {r[:400]}" for i, r in sorted(step_results.items()) if r
                 )
                 analysis_prompt = (
-                    f"Objective: {plan.objective}\n\n"
+                    f"Objective: {model_objective}\n\n"
                     f"Prior step results:\n{context}\n\n"
                     f"{ps.description}"
                 )
             else:
                 # No tool results yet — answer the objective directly.
                 analysis_prompt = (
-                    f"Objective: {plan.objective}\n\n"
+                    f"Objective: {model_objective}\n\n"
                     f"Task: {ps.description}\n\n"
                     "Please analyse the request and provide your best response."
                 )
@@ -1188,6 +1195,7 @@ def _role_key(role_name: str) -> str:
         "HR Business Partner": "HR_BUSINESS_PARTNER",
         "Customer Success Manager": "CUSTOMER_SUCCESS_MANAGER",
         "Operations Analyst": "OPERATIONS_ANALYST",
+        "Compliance Reviewer": "COMPLIANCE_REVIEWER",
         "Data Intelligence Analyst": "DATA_INTELLIGENCE_ANALYST",
         "Institutional Clerk": "INSTITUTIONAL_CLERK",
         "Medical Assistant": "MEDICAL_ASSISTANT",

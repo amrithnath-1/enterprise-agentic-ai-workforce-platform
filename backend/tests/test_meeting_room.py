@@ -80,6 +80,10 @@ def use_test_db(world, monkeypatch, coord):
             row = await _get_or_seed(FIN, world.tenant_a, s)
             row.role_name = "Financial Analyst"
             row.description = "Costs, budgets and spend"
+            # business roles are off until a company activates them; this company has "hired" the finance role
+            from app.db.module_models import ModuleActivation
+            import uuid
+            s.add(ModuleActivation(id=str(uuid.uuid4()), tenant_id=world.tenant_a, module_key=FIN, active=True, changed_by="test"))
             await s.commit()
     run(seed())
 
@@ -499,5 +503,16 @@ class TestRoster:
                 return r
         roles = run(get())
         keys = [r["role_key"] for r in roles]
-        assert keys[0] == DMM and FIN in keys and "INSTITUTIONAL_CLERK" in keys and len(keys) == 9
+        assert keys[0] == DMM and "INSTITUTIONAL_CLERK" in keys
+        # business roles the company has not activated get no work: they are not in the roster
+        assert FIN not in keys and "COMPLIANCE_REVIEWER" not in keys
         assert all(r["role_name"] for r in roles)
+
+    def test_an_activated_business_role_joins_the_roster(self, world, coord):
+        async def get():
+            async with world.maker() as s:
+                r = await ms.roster(s, world.tenant_a)         # company A activated the finance role in setup
+                await s.commit()
+                return r
+        keys = [r["role_key"] for r in run(get())]
+        assert FIN in keys and "COMPLIANCE_REVIEWER" not in keys
