@@ -9,7 +9,7 @@ import { ProactiveInsights } from "@/components/eaawp/ProactiveInsights";
 import { MailBox } from "@/components/eaawp/MailBox";
 import { KeyValue, Panel } from "@/components/eaawp/Panel";
 import {
-  AnalystDashboard, ClerkDashboard, ClinicDashboard, MarketingStrip, ProjectsDashboard, ROLE_ACTIONS, RoleHeader,
+  AnalystDashboard, ClerkDashboard, ClinicDashboard, MarketingStrip, ProjectsDashboard, ROLE_ACTIONS, RoleHeader, RoleOverview,
 } from "@/components/eaawp/RoleDashboards";
 import { knowledgeService } from "@/services";
 import { useAgentStatus } from "@/state/useAgentStatus";
@@ -84,6 +84,8 @@ function MarketingOverview() {
   );
 }
 
+const EXTRA_ROLES: string[] = ["SALES_DEVELOPMENT_REP", "FINANCIAL_ANALYST", "HR_BUSINESS_PARTNER", "CUSTOMER_SUCCESS_MANAGER", "OPERATIONS_ANALYST", "COMPLIANCE_REVIEWER"];
+
 function WorkspacePage() {
   const { user } = useSession();
   const ws = useCurrentWorkspace().data;
@@ -100,6 +102,7 @@ function WorkspacePage() {
           {role === "MEDICAL_ASSISTANT" && <ClinicDashboard />}
           {role === "DATA_INTELLIGENCE_ANALYST" && <AnalystDashboard isAdmin={isAdmin} />}
           {role === "PROJECT_MANAGER" && <ProjectsDashboard />}
+          {EXTRA_ROLES.includes(role) && <RoleOverview ai={ws.ai} />}
         </>
       )}
     </AppShell>

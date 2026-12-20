@@ -248,6 +248,12 @@ export const ROLE_ACTIONS: Record<WorkspaceRoleKey, (isAdmin: boolean) => ReactN
     <Action to="/cabin" primary>ASK THE AI</Action>
     <Action to="/projects">PROJECTS</Action>
   </>),
+  SALES_DEVELOPMENT_REP: () => (<><Action to="/cabin" primary>ASK THE AI</Action><Action to="/meeting">TEAM MEETING</Action></>),
+  FINANCIAL_ANALYST: () => (<><Action to="/cabin" primary>ASK THE AI</Action><Action to="/meeting">TEAM MEETING</Action></>),
+  HR_BUSINESS_PARTNER: () => (<><Action to="/cabin" primary>ASK THE AI</Action><Action to="/meeting">TEAM MEETING</Action></>),
+  CUSTOMER_SUCCESS_MANAGER: () => (<><Action to="/cabin" primary>ASK THE AI</Action><Action to="/meeting">TEAM MEETING</Action></>),
+  OPERATIONS_ANALYST: () => (<><Action to="/cabin" primary>ASK THE AI</Action><Action to="/meeting">TEAM MEETING</Action></>),
+  COMPLIANCE_REVIEWER: () => (<><Action to="/cabin" primary>ASK THE AI</Action><Action to="/meeting">TEAM MEETING</Action></>),
 };
 
 // ── Project Manager ───────────────────────────────────────────────────────────
@@ -285,6 +291,39 @@ export function ProjectsDashboard() {
           <p>Critical tasks and assignments above 85% load wait for a manager’s approval.</p>
           <p>Progress counts only work a manager accepted. Every change is in a tamper-evident ledger.</p>
         </div>
+      </Panel>
+    </div>
+  );
+}
+
+// ── Business roles that work through chat and the meeting room (no dedicated data page) ────────────────────────
+
+/** Shared overview for the business roles: what to ask, what it may use, what needs approval, and its limits. */
+export function RoleOverview({ ai }: { ai: WorkspaceAiFE }) {
+  return (
+    <div data-testid="dashboard-role-overview" className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="p-4">
+        <Panel title="Try asking in the chat" dense className="border border-border">
+          {ai.quick_prompts.length === 0 && <p className="px-3 py-3 text-[12px] text-muted-foreground">Open the chat and describe what you need.</p>}
+          <ul>
+            {ai.quick_prompts.slice(0, 6).map((q) => (
+              <li key={q} className="border-b border-border px-3 py-2 text-[12px] last:border-0">
+                {q}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel title="Tools" dense className="mt-4 border border-border">
+          <div className="grid grid-cols-1 gap-x-4 px-3 py-2 text-[12px] sm:grid-cols-2">
+            <div><div className="label-xs mb-1">Works on its own</div><p className="text-muted-foreground">{ai.allowed_tools.join(", ") || "None"}</p></div>
+            <div><div className="label-xs mb-1">Waits for a person’s approval</div><p className="text-muted-foreground">{ai.guarded_tools.join(", ") || "None"}</p></div>
+          </div>
+        </Panel>
+      </div>
+      <Panel title="Working rules" dense className="border-l border-border">
+        <ul className="space-y-2 px-3 py-3 text-[12px] text-muted-foreground">
+          {ai.safety_rules.map((r) => <li key={r}>{r}</li>)}
+        </ul>
       </Panel>
     </div>
   );

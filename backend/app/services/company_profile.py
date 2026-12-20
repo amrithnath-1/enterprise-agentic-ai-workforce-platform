@@ -117,6 +117,7 @@ def prompt_block(p: CompanyProfileIn) -> str:
     add("Website", p.website)
     add("About", p.summary)
     add("Location / service area", p.location_and_service_area)
+    add("Currency (state all money amounts in this currency)", p.currency)
     if p.services:
         lines.append("Services:")
         for s in p.services:

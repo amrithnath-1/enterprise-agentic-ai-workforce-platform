@@ -44,6 +44,25 @@ from app.db.email_draft_models import EmailDraft
 from app.schemas.email_integration import SendEmailInput
 
 
+
+def _parse_draft(arguments: dict[str, Any]) -> SendEmailInput:
+    """
+    Validate a draft with the same rules as a send, except that a draft may have no recipient yet:
+    drafting has no external side effect, and a person adds the address before anything is sent
+    (send_email still requires at least one valid recipient). Any address that IS given is still validated.
+    """
+    recipients = arguments.get("recipients") or []
+    parsed = SendEmailInput(**{
+        "recipients": recipients or ["recipient-to-be-added@example.invalid"],
+        "subject": arguments.get("subject", ""),
+        "body": arguments.get("body", ""),
+        "reply_to": arguments.get("reply_to"),
+    })
+    if not recipients:
+        parsed.recipients = []
+    return parsed
+
+
 class DraftEmailAction(BaseActionTool):
     """
     Creates a structured email draft record.
@@ -71,12 +90,7 @@ class DraftEmailAction(BaseActionTool):
     def validate(self, arguments: dict[str, Any]) -> tuple[bool, str, dict[str, Any]]:
         """Validate using the same email validation rules as send_email."""
         try:
-            parsed = SendEmailInput(**{
-                "recipients": arguments.get("recipients", []),
-                "subject": arguments.get("subject", ""),
-                "body": arguments.get("body", ""),
-                "reply_to": arguments.get("reply_to"),
-            })
+            parsed = _parse_draft(arguments)
             normalised = parsed.model_dump()
             normalised["purpose"] = str(arguments.get("purpose", ""))[:500]
             normalised["evidence_sources"] = [
@@ -97,12 +111,7 @@ class DraftEmailAction(BaseActionTool):
         Persist a draft email record. Returns safe draft metadata.
         Never accesses SMTP. Never sends email.
         """
-        parsed = SendEmailInput(**{
-            "recipients": arguments.get("recipients", []),
-            "subject": arguments.get("subject", ""),
-            "body": arguments.get("body", ""),
-            "reply_to": arguments.get("reply_to"),
-        })
+        parsed = _parse_draft(arguments)
         purpose = str(arguments.get("purpose", ""))[:500]
         evidence_sources = [str(s)[:200] for s in arguments.get("evidence_sources", [])[:10]]
 

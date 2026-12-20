@@ -19,6 +19,7 @@ import { AppShell } from "@/components/eaawp/AppShell";
 import { AmoebaButton } from "@/components/eaawp/AmoebaButton";
 import { useAgentStatus } from "@/state/useAgentStatus";
 import { ContextPanel } from "@/components/eaawp/ContextPanel";
+import { publishCharts } from "@/lib/chart-panel";
 import { useSession } from "@/state/session";
 import { useCurrentWorkspace } from "@/state/workspace";
 import { EmailDraftPreview, parseDraftPreview } from "@/components/eaawp/EmailDraftPreview";
@@ -676,6 +677,23 @@ function CabinPage() {
   const loadingConversation = !!activeId && activeId !== loadedId.current && conversation.isLoading;
   const empty = turns.length === 0 && !isThinking && !loadingConversation;
 
+  // Publish the newest answer's graphs to the right-hand panel (it opens the Charts tab on its own).
+  const latestChartsKey = (() => {
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const t = turns[i];
+      if (!t) continue;
+      if (t.from === "ai" && t.charts && t.charts.length > 0) return `${t.id}`;
+      if (t.from === "ai") return "";
+    }
+    return "";
+  })();
+  useEffect(() => {
+    if (!latestChartsKey) return;
+    const t = turns.find((x) => x.id === latestChartsKey);
+    if (t?.charts?.length) publishCharts(t.charts);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestChartsKey]);
+
   return (
     <AppShell>
       <div className="grid h-full grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -803,7 +821,18 @@ function CabinPage() {
                       />
                     )}
                     {t.from === "ai" && t.charts && t.charts.length > 0 && (
-                      <ChatCharts charts={t.charts} />
+                      <>
+                        {/* Wide screens show graphs in the right-hand Charts panel; narrow screens keep them inline. */}
+                        <div className="w-full xl:hidden">
+                          <ChatCharts charts={t.charts} />
+                        </div>
+                        <button
+                          onClick={() => publishCharts(t.charts ?? [])}
+                          className="mt-2 hidden items-center gap-1 border border-border px-2 py-1 font-mono text-[10px] tracking-[0.1em] text-muted-foreground hover:text-foreground xl:inline-flex"
+                        >
+                          VIEW {t.charts.length === 1 ? "GRAPH" : `${t.charts.length} GRAPHS`} AT THE RIGHT →
+                        </button>
+                      </>
                     )}
                     {t.retryPrompt && (
                       <button

@@ -28,6 +28,7 @@ def _parse(argv):
     p.add_argument("--out", default="bench/results", help="directory for the JSON and Markdown report")
     p.add_argument("--label", default="")
     p.add_argument("--judge-model", default=None, help="Gemini model name for the LLM judge (live mode only)")
+    p.add_argument("--pace-seconds", type=float, default=0.0, help="minimum seconds per run in live mode (stay under a provider's rate limit)")
     p.add_argument("--no-trace", action="store_true", help="do not send traces to LangSmith")
     p.add_argument("--gemini-transport", choices=["rest", "grpc"], default=None)
     return p.parse_args(argv)
@@ -84,7 +85,7 @@ async def _main(args, workdir: Path) -> int:
             fp = {**fp, "provider": "scripted", "model": "scripted-stand-in (not a real model)"}
         res = await run_experiment(cases, repetitions=args.repetitions, mode=args.mode, workdir=workdir, fingerprint=fp,
                                    model_factory=model_factory, client=client, judge=judge, judge_model_name=judge_name, settings_override=overrides,
-                                   label=args.label, progress=lambda m: print(m, file=sys.stderr))
+                                   label=args.label, progress=lambda m: print(m, file=sys.stderr), pace_seconds=args.pace_seconds)
     finally:
         undo()
     out = Path(args.out)

@@ -3100,36 +3100,43 @@ export const AI_WORKFORCE_ROLES: AIWorkforceRole[] = [
     role_key: "SALES_DEVELOPMENT_REP",
     display_name: "Sales Development Rep",
     description: "Lead qualification, outreach preparation, pipeline analysis, and sales enablement.",
-    status: "coming_soon",
+    status: "active",
     icon: "🤝",
   },
   {
     role_key: "FINANCIAL_ANALYST",
     display_name: "Financial Analyst",
     description: "Financial reporting, variance analysis, forecasting, and budget monitoring.",
-    status: "coming_soon",
+    status: "active",
     icon: "💰",
   },
   {
     role_key: "HR_BUSINESS_PARTNER",
     display_name: "HR Business Partner",
     description: "HR analytics, workforce planning, policy guidance, and employee lifecycle support.",
-    status: "coming_soon",
+    status: "active",
     icon: "👥",
   },
   {
     role_key: "CUSTOMER_SUCCESS_MANAGER",
     display_name: "Customer Success Manager",
     description: "Customer health monitoring, churn risk detection, and success playbook execution.",
-    status: "coming_soon",
+    status: "active",
     icon: "⭐",
   },
   {
     role_key: "OPERATIONS_ANALYST",
     display_name: "Operations Analyst",
     description: "Process optimization, bottleneck detection, SLA monitoring, and operational reporting.",
-    status: "coming_soon",
+    status: "active",
     icon: "⚙️",
+  },
+  {
+    role_key: "COMPLIANCE_REVIEWER",
+    display_name: "Compliance Reviewer",
+    description: "Reviews drafts and claims against approved and forbidden claims before anything goes out. Read-only.",
+    status: "active",
+    icon: "🛡️",
   },
 ];
 
@@ -4312,7 +4319,8 @@ export function useSetModule() {
 
 
 // ── AI employee workspace: the role the signed-in person works with ───────────────
-export type WorkspaceRoleKey = "DIGITAL_MARKETING_MANAGER" | "INSTITUTIONAL_CLERK" | "MEDICAL_ASSISTANT" | "DATA_INTELLIGENCE_ANALYST" | "PROJECT_MANAGER";
+export type WorkspaceRoleKey = "DIGITAL_MARKETING_MANAGER" | "INSTITUTIONAL_CLERK" | "MEDICAL_ASSISTANT" | "DATA_INTELLIGENCE_ANALYST" | "PROJECT_MANAGER"
+  | "SALES_DEVELOPMENT_REP" | "FINANCIAL_ANALYST" | "HR_BUSINESS_PARTNER" | "CUSTOMER_SUCCESS_MANAGER" | "OPERATIONS_ANALYST" | "COMPLIANCE_REVIEWER";
 export interface WorkspaceRoleCardFE {
   key: WorkspaceRoleKey; name: string; purpose: string; capabilities: string[]; knowledge_domain: string;
   main_tools: Array<{ name: string; requires_approval: boolean }>; available: boolean; unavailable_reason: string | null;
@@ -4344,11 +4352,29 @@ const MOCK_ROLE_CARDS: WorkspaceRoleCardFE[] = [
   { key: "PROJECT_MANAGER", name: "Project Manager", purpose: "Coordinates project work: plans from project documents, fair task allocation, approvals and verified progress.",
     capabilities: ["Plans from documents", "Task allocation", "Approvals", "Verified progress"], knowledge_domain: "Each project's own documents and room.",
     main_tools: [{ name: "Project Status", requires_approval: false }, { name: "Run Task Allocation", requires_approval: true }], available: true, unavailable_reason: null },
+  { key: "SALES_DEVELOPMENT_REP", name: "Sales Development Rep", purpose: "Moves deals forward: finds where the pipeline is strong or stuck, drafts personal outreach and plans follow-ups.", capabilities: ["Pipeline analysis", "Outreach drafts", "Follow-up tasks"], knowledge_domain: "Sales documents the company approved.",
+    main_tools: [], available: true, unavailable_reason: null },
+  { key: "FINANCIAL_ANALYST", name: "Financial Analyst", purpose: "Explains the numbers: budgets, spend, revenue and variances from the company's own finance data.", capabilities: ["Variance analysis", "Spend breakdowns", "Finance reports"], knowledge_domain: "Finance documents the company approved.",
+    main_tools: [], available: true, unavailable_reason: null },
+  { key: "HR_BUSINESS_PARTNER", name: "HR Business Partner", purpose: "Supports people operations: policy answers, onboarding plans, job posts and people communications.", capabilities: ["Policy answers", "Job post drafts", "Onboarding plans"], knowledge_domain: "People documents the company approved.",
+    main_tools: [], available: true, unavailable_reason: null },
+  { key: "CUSTOMER_SUCCESS_MANAGER", name: "Customer Success Manager", purpose: "Keeps customers happy: reads feedback and tickets, spots risk and drafts helpful replies for review.", capabilities: ["Feedback themes", "Risk signals", "Reply drafts"], knowledge_domain: "Customers documents the company approved.",
+    main_tools: [], available: true, unavailable_reason: null },
+  { key: "OPERATIONS_ANALYST", name: "Operations Analyst", purpose: "Makes the business run smoother: finds bottlenecks and delays in process data and turns fixes into tasks.", capabilities: ["Bottleneck analysis", "SOP drafts", "Improvement tasks"], knowledge_domain: "Operations documents the company approved.",
+    main_tools: [], available: true, unavailable_reason: null },
+  { key: "COMPLIANCE_REVIEWER", name: "Compliance Reviewer", purpose: "A second pair of eyes: reviews drafts and claims against the company's approved claims, forbidden claims and policies.", capabilities: ["Claim checks", "Policy checks", "Clear verdicts"], knowledge_domain: "Compliance documents the company approved.",
+    main_tools: [], available: true, unavailable_reason: null },
 ];
 const MOCK_ROLE_NAV: Record<WorkspaceRoleKey, string[]> = {
   DIGITAL_MARKETING_MANAGER: ["customize", "integrations", "scheduled", "meeting"],
   INSTITUTIONAL_CLERK: ["clerk", "scheduled"], MEDICAL_ASSISTANT: ["clinic"], DATA_INTELLIGENCE_ANALYST: ["data", "scheduled"],
   PROJECT_MANAGER: ["projects"],
+  SALES_DEVELOPMENT_REP: [],
+  FINANCIAL_ANALYST: [],
+  HR_BUSINESS_PARTNER: [],
+  CUSTOMER_SUCCESS_MANAGER: [],
+  OPERATIONS_ANALYST: [],
+  COMPLIANCE_REVIEWER: [],
 };
 
 /** Demo mode only: a local stand-in for GET /api/v1/workspace (no server, so nothing here is a permission). */

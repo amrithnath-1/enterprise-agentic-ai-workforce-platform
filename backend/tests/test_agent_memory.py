@@ -15,9 +15,22 @@ from tests.conftest import _run
 
 EXEC = "/api/v1/agent/execute"
 M = "/api/v1/memory"
-CUSTOM = "OPERATIONS_ANALYST"      # no action tools -> simple execution mode
+CUSTOM = "COMMUNITY_MANAGER"       # a role the company defined itself: no action tools -> simple execution mode, not module-gated
 DMM = "DIGITAL_MARKETING_MANAGER"  # has action tools -> planning mode
-NAMES = {CUSTOM: "Operations Analyst", DMM: "Digital Marketing Manager", "INSTITUTIONAL_CLERK": "Institutional Clerk"}
+NAMES = {CUSTOM: "Community Manager", DMM: "Digital Marketing Manager", "INSTITUTIONAL_CLERK": "Institutional Clerk"}
+
+
+@pytest.fixture(autouse=True)
+def company_defined_role(world):
+    """Both companies have their own tool-less role (the simple execution mode); it is not one of the platform's roles."""
+    async def go():
+        from app.api.routers.role_config import _get_or_seed
+        async with world.maker() as s:
+            for tenant in (world.tenant_a, world.tenant_b):
+                row = await _get_or_seed(CUSTOM, tenant, s)
+                row.role_name = NAMES[CUSTOM]
+            await s.commit()
+    _run(go())
 
 
 @pytest.fixture()

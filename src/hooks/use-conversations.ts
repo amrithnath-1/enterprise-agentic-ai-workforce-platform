@@ -196,6 +196,8 @@ export interface CompanyProfile {
   marketing_objectives: string[];
   kpis: string[];
   policies: string;
+  /** ISO currency code the company reports money in (for example INR); empty = not stated. */
+  currency?: string;
 }
 
 export interface CompanyProfileState {

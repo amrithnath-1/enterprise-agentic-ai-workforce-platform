@@ -400,7 +400,7 @@ async def _chunk_index(db: AsyncSession, tenant_id: str, levels: list[str], scop
 VALID_ROLE_SCOPES = frozenset({
     "Global / Shared", "Sales Agent Only", "Finance Agent Only", "HR Agent Only", "Operations Agent Only", "Customer Service Agent Only",
     # one scope per AI employee workspace, so each role can have knowledge only it retrieves
-    "Marketing Agent Only", "Clerk Agent Only", "Clinic Agent Only", "Data Analyst Only",
+    "Marketing Agent Only", "Clerk Agent Only", "Clinic Agent Only", "Data Analyst Only", "Compliance Agent Only",
 })
 
 
@@ -417,6 +417,7 @@ def _accessible_scopes(role_scope: str) -> list[str]:
         "HR_BUSINESS_PARTNER": "HR Agent Only",
         "OPERATIONS_ANALYST": "Operations Agent Only",
         "CUSTOMER_SUCCESS_MANAGER": "Customer Service Agent Only",
+        "COMPLIANCE_REVIEWER": "Compliance Agent Only",
     }
     workspace_scopes = {
         "DIGITAL_MARKETING_MANAGER": "Marketing Agent Only",

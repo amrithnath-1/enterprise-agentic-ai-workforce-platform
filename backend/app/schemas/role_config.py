@@ -30,11 +30,13 @@ RoleKey = Literal[
     "INSTITUTIONAL_CLERK",
     "MEDICAL_ASSISTANT",
     "PROJECT_MANAGER",
+    "COMPLIANCE_REVIEWER",
 ]
 
 # Roles that are active; all others return 404/coming-soon.
 IMPLEMENTED_ROLES: set[str] = {"DIGITAL_MARKETING_MANAGER", "DATA_INTELLIGENCE_ANALYST", "INSTITUTIONAL_CLERK", "MEDICAL_ASSISTANT",
-                                "PROJECT_MANAGER"}
+                                "PROJECT_MANAGER", "SALES_DEVELOPMENT_REP", "FINANCIAL_ANALYST", "HR_BUSINESS_PARTNER",
+                                "CUSTOMER_SUCCESS_MANAGER", "OPERATIONS_ANALYST", "COMPLIANCE_REVIEWER"}
 
 
 # ── Sub-models ────────────────────────────────────────────────────────────────

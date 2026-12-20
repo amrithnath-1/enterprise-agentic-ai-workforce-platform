@@ -100,6 +100,10 @@ WORKSPACES: tuple[WorkspaceDef, ...] = (
          "Progress counts only accepted work; every change is in a tamper-evident audit ledger."),
     ),
 )
+from app.services.extra_roles import EXTRA_ROLES as _EXTRA
+
+WORKSPACES = WORKSPACES + tuple(
+    WorkspaceDef(r.key, r.name, r.purpose, r.capabilities, r.knowledge_domain, r.nav, r.safety_rules) for r in _EXTRA)
 _BY_KEY = {w.key: w for w in WORKSPACES}
 WORKSPACE_KEYS = frozenset(_BY_KEY)
 

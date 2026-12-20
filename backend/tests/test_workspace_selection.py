@@ -49,10 +49,17 @@ def audit(w, tenant):
 def test_new_user_must_select_and_sees_four_complete_role_cards(world):
     s = state(world, "a_employee")
     assert s["needs_selection"] is True and s["selected"] is None and s["navigation"] == [] and s["ai"] is None
-    assert {r["key"] for r in s["roles"]} == ROLES
-    for card in s["roles"]:
+    cards = {r["key"]: r for r in s["roles"]}
+    assert ROLES <= set(cards)
+    for key in ROLES:
+        card = cards[key]
         assert card["purpose"] and card["capabilities"] and card["knowledge_domain"] and card["main_tools"]
         assert card["available"] is True and card["unavailable_reason"] is None
+    # business roles are listed but wait for an administrator to activate them in the Marketplace
+    for key, card in cards.items():
+        if key not in ROLES:
+            assert card["purpose"] and card["capabilities"] and card["available"] is False
+            assert "Marketplace" in card["unavailable_reason"]
     assert s["can_switch"] is True
 
 

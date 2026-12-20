@@ -523,6 +523,9 @@ def _get_defaults(role_key: str) -> dict:
         return _MEDICAL_DEFAULTS
     if role_key == "PROJECT_MANAGER":
         return _PROJECT_MANAGER_DEFAULTS
+    from app.services.extra_roles import defaults_for, get as _extra
+    if (x := _extra(role_key)) is not None:
+        return defaults_for(x)
     # Fallback minimal defaults for any future role
     return {
         "role_name": role_key.replace("_", " ").title(),
